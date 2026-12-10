@@ -1,4 +1,4 @@
-/* HETK Navoiy v89 — Bosh admin TP/KTP/GKTP ommaviy importi.
+/* HETK Navoiy v90 — Bosh admin TP/KTP/GKTP ommaviy importi.
    Mavjud TPs/TPsBy... indekslari HETKData.saveTP orqali yangilanadi.
    Faqat mavjud PS/fiderlarga biriktiradi; noto'g'ri moslikda import qilmaydi. */
 (function(){
@@ -7,6 +7,28 @@ const MAX_ROWS=15000, CHUNK_SIZE=50;
 const CHIEF_ROLES=new Set(['district_chief_engineer','chief_engineer','regional_chief_engineer']);
 let folders={}, zones={}, users={}, existingTPs={}, preview=[], columns=[], imported=false;
 let currentState='idle';
+let startedAt=0,lastActivityAt=0,progressTimer=null,progressLabel='',progressCurrent=0,progressTotal=0;
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+function startProgress(stage,total=0){
+ startedAt=lastActivityAt=Date.now();progressLabel=stage;progressCurrent=0;progressTotal=total;
+ if(progressTimer)clearInterval(progressTimer);
+ progressTimer=setInterval(showProgress,1000);showProgress();
+}
+function updateProgress(stage,current,total){
+ progressLabel=stage;progressCurrent=current;progressTotal=total||0;lastActivityAt=Date.now();showProgress();
+}
+function finishProgress(){if(progressTimer){clearInterval(progressTimer);progressTimer=null;}showProgress();}
+function showProgress(){
+ const el=qs('tpbi-progress'),status=qs('tpbi-status');if(!el||!status)return;
+ const running=currentState==='loading'||currentState==='saving';
+ el.hidden=!running;const elapsed=startedAt?Math.floor((Date.now()-startedAt)/1000):0;
+ const percent=progressTotal?Math.min(100,Math.floor(progressCurrent/progressTotal*100)):null;
+ const bar=qs('tpbi-progress-bar'),text=qs('tpbi-progress-text');
+ if(bar){bar.style.width=(percent===null?100:percent)+'%';bar.classList.toggle('tpbi-indeterminate',percent===null);}
+ if(text)text.textContent=progressLabel+(percent===null?'':` — ${progressCurrent}/${progressTotal} (${percent}%)`)+` · ${elapsed} soniya`;
+ if(running&&Date.now()-lastActivityAt>20000){status.textContent='Jarayon kutilganidan uzoq davom etmoqda. Internet/Firebase aloqasini tekshiring. Saqlash davom etayotgan bo‘lsa, sahifani qayta yuklamang.';}
+}
+
 const qs=id=>document.getElementById(id);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function currentUser(){return window.HETKAuth&&window.HETKAuth.currentUser;}
@@ -16,6 +38,11 @@ const cyrMap=Object.assign({},...Object.entries({
 }).map(([k,v])=>({[k]:v})));
 function base(s){return String(s??'').normalize('NFKC').toLocaleLowerCase('uz').replace(/[а-яёқғҳўієї]/g,x=>cyrMap[x]??x).replace(/['’‘ʻʼ`´]/g,'').replace(/[№]/g,' ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');}
 function norm(s){return base(s).replace(/\b(ps|ns|podstansiya|nimstansiya|fider|fedir|linya|liniya|linia|tetk|tet|shet)\b/g,' ').replace(/\s+/g,' ').trim();}
+function regionKey(s){return norm(s).replace(/\b(hf|hfk|viloyat|viloyati|vil|filial|oblast|obl)\b/g,' ').replace(/q/g,'k').replace(/\s+/g,' ').trim();}
+async function readWithTimeout(promise,label,ms=60000){
+ let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' 60 soniyada javob bermadi. Internet/Firebase aloqasini tekshiring.')),ms);})]);}
+ finally{if(timer)clearTimeout(timer);}
+}
 function isPS(f){const s=String((f&&f.name)||'');return !!(f&&(f.psFolder===true||/^(?:\s*[\W_]*)(?:ps|пс)(?:\b|[.\s\-–\/])/i.test(s)||/\b(?:35|110|220|500)\s*\/\s*(?:6|10|35|110)\b/.test(s)));}
 function ancestors(id){const list=[],seen=new Set();let at=id;while(at&&at!=='root'&&folders[at]&&!seen.has(at)&&list.length<120){list.push(at);seen.add(at);at=folders[at].parentId;}return list;}
 function inside(id,parent){return id===parent||ancestors(id).includes(parent);}
@@ -38,7 +65,7 @@ function validLatitude(v){const x=toNumber(v);return Number.isFinite(x)&&x>=-90&
 function validLongitude(v){const x=toNumber(v);return Number.isFinite(x)&&x>=-180&&x<=180?x:null;}
 function toNumber(v){if(typeof v==='number')return v;const s=String(v??'').trim().replace(/\s/g,'').replace(',','.');if(!s)return NaN;return Number(s);}
 function parseGPS(row,fields){let lat=validLatitude(row[fields.lat]),lng=validLongitude(row[fields.lng]);
- if((lat===null||lng===null)&&fields.coords){const raw=String(row[fields.coords]||'').trim();
+ if((lat===null||lng===null)&&fields.coords!==undefined){const raw=String(row[fields.coords]||'').trim();
    let pair=raw.split(/[;\n|]/).map(x=>x.trim()).filter(Boolean);
    if(pair.length!==2){pair=raw.match(/[-+]?\d{1,3}[.,]\d+|[-+]?\d{1,3}/g)||[];}
    if(pair.length===2){lat=validLatitude(pair[0]);lng=validLongitude(pair[1]);}
@@ -63,7 +90,9 @@ async function loadRows(file){const buf=await file.arrayBuffer();if(buf.byteLeng
  if(/\.csv$/i.test(file.name)){const text=new TextDecoder('utf-8').decode(buf);let lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());
   const sep=(lines[0].match(/;/g)||[]).length>(lines[0].match(/,/g)||[]).length?';':',';
   const parse=line=>{let cells=[],cur='',quote=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(quote&&line[i+1]==='"'){cur+='"';i++;}else quote=!quote;}else if(c===sep&&!quote){cells.push(cur);cur='';}else cur+=c;}cells.push(cur);return cells;};
-  return lines.map(parse);
+  const out=[];
+  for(let i=0;i<lines.length;i++){out.push(parse(lines[i]));if(i&&i%300===0){updateProgress('CSV qatorlari o‘qilmoqda',i,lines.length);await tick();}}
+  return out;
  }
  if(!window.JSZip)throw Error('XLSX faylini o‘qish kutubxonasi yuklanmagan (JSZip).');
  const zip=await JSZip.loadAsync(buf);const xml=async p=>{const item=zip.file(p);if(!item)throw Error('Excel ichida '+p+' topilmadi.');return new DOMParser().parseFromString(await item.async('string'),'application/xml');};
@@ -74,12 +103,17 @@ async function loadRows(file){const buf=await file.arrayBuffer();if(buf.byteLeng
  if(!zip.file(sheet)){const available=Object.keys(zip.files).filter(x=>/^xl\/worksheets\/sheet\d+\.xml$/i.test(x)).sort();sheet=available[0];}
  if(!sheet)throw Error('Excel ichida varaq topilmadi.');
  const doc=await xml(sheet),rows=[];
- local(doc,'row').forEach(row=>{const output=[];local(row,'c').forEach(c=>{const col=(c.getAttribute('r')||'A1').match(/^[A-Z]+/i);if(!col)return;let index=0;for(const letter of col[0].toUpperCase())index=index*26+(letter.charCodeAt(0)-64);index--;
+ const sheetRows=Array.from(doc.getElementsByTagNameNS('*','row'));
+ for(let ri=0;ri<sheetRows.length;ri++){
+  const row=sheetRows[ri];const output=[];local(row,'c').forEach(c=>{const col=(c.getAttribute('r')||'A1').match(/^[A-Z]+/i);if(!col)return;let index=0;for(const letter of col[0].toUpperCase())index=index*26+(letter.charCodeAt(0)-64);index--;
    const v=local(c,'v')[0],t=c.getAttribute('t');let value=v?v.textContent:'';
    if(t==='s')value=shared[Number(value)]||'';
    else if(t==='inlineStr')value=local(c,'t').map(x=>x.textContent||'').join('');
    output[index]=String(value??'');
- });rows.push(output);});return rows;}
+ });rows.push(output);
+  if(ri&&ri%250===0){updateProgress('Excel qatorlari o‘qilmoqda',ri,sheetRows.length);await tick();}
+ }
+ return rows;}
 function matchesName(a,b){const x=norm(a),y=norm(b);return !!x&&!!y&&(x===y||x.replace(/\s/g,'')===y.replace(/\s/g,''));}
 function onlyCandidatesWithin(ids,scope){return ids.filter(id=>inside(id,scope));}
 function findDistrictFromName(raw,scope){const wanted=norm(raw);if(!wanted)return [];
@@ -137,35 +171,92 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
  if(!btn){btn=document.createElement('button');btn.type='button';btn.className='hetk-profile-tab';btn.dataset.profileTab='tp-import';btn.setAttribute('role','tab');btn.setAttribute('aria-selected','false');btn.innerHTML='<i class="fas fa-file-excel"></i><span>TP Excel import</span>';nav.appendChild(btn);
   const section=document.createElement('section');section.className='hetk-profile-pane';section.dataset.profilePane='tp-import';section.hidden=true;section.innerHTML=`
    <div class="tpbi-wrap"><header><h2>TP / KTP / GKTP — Excel import</h2><p>Hududni tanlang, faylni tekshiring, keyin tasdiqlab saqlang.</p></header>
-   <div class="tpbi-controls"><label>Import qamrovi<select id="tpbi-mode"><option value="province">Butun viloyat</option><option value="district">Bitta tuman/shahar</option></select></label>
-   <label>Viloyat<select id="tpbi-region"></select></label><label id="tpbi-district-box" hidden>Tuman/shahar<select id="tpbi-district"></select></label>
-   <label>Excel (.xlsx / .csv)<input type="file" id="tpbi-file" accept=".xlsx,.csv"></label></div>
+   <div class="tpbi-controls">
+    <label>1. Viloyat / HF<select id="tpbi-region"></select></label>
+    <label>2. TET / ShET<select id="tpbi-district"><option value="">Barcha tuman/shaharlar</option></select></label>
+    <label>3. PS<select id="tpbi-ps"><option value="">Barcha PSlar</option></select></label>
+    <label>4. Fider<select id="tpbi-feeder"><option value="">Barcha fiderlar</option></select></label>
+    <label>5. Excel (.xlsx / .csv)<input type="file" id="tpbi-file" accept=".xlsx,.csv"></label>
+   </div>
+   <p class="tpbi-note">Excel namunasi majburiy emas. Belgilangan PS/fider uchun jadvalda ularning ustunlari bo‘lmasa ham bo‘ladi; TP raqami va GPS ma’lumotlari kerak. Importdan avval ustunlarni moslashtirish mumkin.</p>
+   <details id="tpbi-column-box" class="tpbi-column-box" hidden open><summary>Excel ustunlarini moslashtirish</summary><div id="tpbi-column-mapping" class="tpbi-mapping"></div></details>
    <div class="tpbi-actions"><button type="button" id="tpbi-preview" class="tpbi-main">Tekshirish</button><button type="button" id="tpbi-save" disabled>Importni tasdiqlash</button><button type="button" id="tpbi-export">Natijani CSV olish</button></div>
-   <p id="tpbi-status" aria-live="polite"></p><div id="tpbi-summary" class="tpbi-summary"></div>
+   <p id="tpbi-status" role="status" aria-live="polite"></p>
+   <div id="tpbi-progress" class="tpbi-progress" hidden role="status" aria-live="polite"><div id="tpbi-progress-text"></div><div class="tpbi-progress-track"><div id="tpbi-progress-bar"></div></div></div>
+   <div id="tpbi-summary" class="tpbi-summary"></div>
    <div class="tpbi-table-scroll"><table><thead><tr><th>Qator</th><th>TP / KTP / GKTP</th><th>Topilgan yo‘l</th><th>U/J</th><th>Natija</th></tr></thead><tbody id="tpbi-rows"></tbody></table></div>
    <p class="tpbi-note">U/J aniqlanmasa obyekt fiderda saqlanadi va «Ustalik joyi kiritilmagan» belgilanadi. Tegishli bosh muhandisga bildirishnoma yuboriladi. Mos kelmagan PS/fiderlar bazaga yozilmaydi.</p></div>`;
   main.appendChild(section);
-  qs('tpbi-mode').addEventListener('change',()=>{qs('tpbi-district-box').hidden=qs('tpbi-mode').value!=='district';preview=[];render();});
-  qs('tpbi-region').addEventListener('change',()=>{fillDistricts();preview=[];render();});
-  qs('tpbi-district').addEventListener('change',()=>{preview=[];render();});
-  qs('tpbi-file').addEventListener('change',()=>{preview=[];render();});
+  qs('tpbi-region').addEventListener('change',()=>{fillDistricts();resetPreview();});
+  qs('tpbi-district').addEventListener('change',()=>{fillPSs();resetPreview();});
+  qs('tpbi-ps').addEventListener('change',()=>{fillFeeders();resetPreview();});
+  qs('tpbi-feeder').addEventListener('change',resetPreview);
+  qs('tpbi-file').addEventListener('change',()=>{resetPreview();if(qs('tpbi-column-box'))qs('tpbi-column-box').hidden=true;});
   qs('tpbi-preview').addEventListener('click',makePreview);
   qs('tpbi-save').addEventListener('click',saveAll);
   qs('tpbi-export').addEventListener('click',downloadReport);
  }
  btn.hidden=false;
 }
-async function loadLookup(){const db=firebase.database();const snaps=await Promise.all(['Folders','WorkZones','users','TPs'].map(p=>db.ref(p).once('value')));
+async function loadLookup(){
+ const db=firebase.database();
+ const paths=['Folders','WorkZones','users','TPs'];
+ const snaps=[];
+ for(let i=0;i<paths.length;i++){
+  updateProgress('Firebase: '+paths[i]+' ma’lumotlarini o‘qish',i,paths.length);
+  snaps.push(await readWithTimeout(db.ref(paths[i]).once('value'),paths[i]));
+ }
  [folders,zones,users,existingTPs]=snaps.map(s=>s.val()||{});
+ updateProgress('Papka ro‘yxati tayyor',paths.length,paths.length);
  const reg=qs('tpbi-region');if(!reg)return;
  const was=reg.value;reg.replaceChildren();
- rootIds().forEach(id=>{const op=document.createElement('option');op.value=id;op.textContent=folders[id].name||id;reg.append(op);});
+ rootIds().sort((a,b)=>String(folders[a].name).localeCompare(String(folders[b].name),'uz')).forEach(id=>{
+  const op=document.createElement('option');op.value=id;op.textContent=folders[id].name||id;reg.append(op);
+ });
  if([...reg.options].some(o=>o.value===was))reg.value=was;
- fillDistricts();}
-function fillDistricts(){const reg=qs('tpbi-region'),sel=qs('tpbi-district');if(!reg||!sel)return;
- const chosen=sel.value;sel.replaceChildren();
- Object.keys(folders).filter(id=>id!==reg.value&&inside(id,reg.value)&&isDistrict(folders[id])&&!ancestors(id).slice(1).some(a=>a!==reg.value&&inside(a,reg.value)&&isDistrict(folders[a]))).sort((a,b)=>path(a).localeCompare(path(b))).forEach(id=>{const op=document.createElement('option');op.value=id;op.textContent=path(id);sel.append(op);});
- if([...sel.options].some(o=>o.value===chosen))sel.value=chosen;}
+ fillDistricts();
+}
+function putOption(select,id,label){const op=document.createElement('option');op.value=id;op.textContent=label;select.append(op);}
+function restore(select,wanted){if([...select.options].some(o=>o.value===wanted))select.value=wanted;}
+function setSelectionDisabled(flag){
+ ['tpbi-region','tpbi-district','tpbi-ps','tpbi-feeder','tpbi-file'].forEach(id=>{const el=qs(id);if(el)el.disabled=flag;});
+ if(!flag){const feeder=qs('tpbi-feeder');if(feeder)feeder.disabled=!qs('tpbi-ps').value;}
+}
+function resetPreview(){if(currentState==='saving'||currentState==='loading')return;preview=[];currentState='idle';const status=qs('tpbi-status');if(status)status.textContent='Hudud yoki fayl o‘zgardi. Yangi tekshiruvni boshlang.';render();}
+function fillDistricts(){
+ const reg=qs('tpbi-region'),sel=qs('tpbi-district');if(!reg||!sel)return;
+ const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha tuman/shaharlar');
+ if(reg.value&&folders[reg.value])Object.keys(folders).filter(id=>id!==reg.value&&inside(id,reg.value)&&isDistrict(folders[id])&&
+   !ancestors(id).slice(1).some(a=>a!==reg.value&&inside(a,reg.value)&&isDistrict(folders[a])))
+  .sort((a,b)=>path(a).localeCompare(path(b),'uz')).forEach(id=>putOption(sel,id,folders[id].name||id));
+ restore(sel,chosen);fillPSs();
+}
+function fillPSs(){
+ const sel=qs('tpbi-ps'),district=qs('tpbi-district'),reg=qs('tpbi-region');if(!sel||!reg)return;
+ const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha PSlar');
+ const scope=(district&&district.value)||reg.value;
+ if(scope&&folders[scope])Object.keys(folders).filter(id=>inside(id,scope)&&isPS(folders[id]))
+  .sort((a,b)=>path(a).localeCompare(path(b),'uz'))
+  .forEach(id=>putOption(sel,id,path(id)));
+ restore(sel,chosen);fillFeeders();
+}
+function feederFolderIds(psId){return Object.keys(folders).filter(id=>id!==psId&&inside(id,psId)&&!isPS(folders[id])&&
+ !ancestors(id).slice(1).some(a=>a!==psId&&inside(a,psId)&&isPS(folders[a])));}
+function fillFeeders(){
+ const sel=qs('tpbi-feeder'),ps=qs('tpbi-ps');if(!sel||!ps)return;
+ const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha fiderlar');
+ sel.disabled=!ps.value;
+ if(ps.value&&folders[ps.value])feederFolderIds(ps.value).sort((a,b)=>path(a).localeCompare(path(b),'uz'))
+  .forEach(id=>putOption(sel,id,folders[id].name||id));
+ restore(sel,chosen);
+}
+function selectedScope(){const region=qs('tpbi-region').value,district=qs('tpbi-district').value,ps=qs('tpbi-ps').value,feeder=qs('tpbi-feeder').value;
+ if(!region||!folders[region])throw Error('Viloyat/HF tanlanmagan.');
+ if(district&&!inside(district,region))throw Error('Tuman viloyatga mos emas.');
+ if(ps&&!inside(ps,district||region))throw Error('PS tanlangan hududga mos emas.');
+ if(feeder&&(!ps||!inside(feeder,ps)||!feederFolderIds(ps).includes(feeder)))throw Error('Fider tanlangan PSga mos emas.');
+ return {region,district,ps,feeder};
+}
 function render(){const tbody=qs('tpbi-rows'),stats=qs('tpbi-summary'),save=qs('tpbi-save');if(!tbody)return;
  const counts={ready:0,unassigned:0,duplicate:0,error:0,done:0};preview.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
  stats.textContent=`Jami: ${preview.length} · Yangi: ${counts.ready+counts.unassigned} · U/J kiritilmagan: ${counts.unassigned} · Mavjud: ${counts.duplicate} · Tekshiriladigan: ${counts.error} · Saqlandi: ${counts.done}`;
@@ -173,45 +264,119 @@ function render(){const tbody=qs('tpbi-rows'),stats=qs('tpbi-summary'),save=qs('
  tbody.innerHTML=view.map(r=>`<tr><td>${r.line}</td><td>${escape(r.name||'—')}</td><td>${escape(r.path||'—')}</td><td>${escape(r.workZoneLabel||'—')}</td><td class="tpbi-${escape(r.status)}">${escape(r.message)}</td></tr>`).join('');
  if(preview.length>300)tbody.insertAdjacentHTML('beforeend',`<tr><td colspan="5">Yana ${preview.length-300} ta qator (CSV hisobotda barchasi mavjud).</td></tr>`);
  save.disabled=!preview.some(r=>['ready','unassigned'].includes(r.status))||currentState==='saving'||!isAdmin();}
-async function makePreview(){if(!isAdmin())return;const file=qs('tpbi-file').files[0];if(!file){qs('tpbi-status').textContent='Excel faylni tanlang.';return;}
- currentState='loading';qs('tpbi-status').textContent='Papka va fayl tekshirilmoqda…';qs('tpbi-preview').disabled=true;
- try{await loadLookup();const raw=await loadRows(file);if(!raw.length)throw Error('Jadval bo‘sh.');
- let best={score:-1,index:0,fields:{}};raw.slice(0,20).forEach((row,i)=>{const matched=findHeader(row);if(matched.score>best.score)best={...matched,index:i};});
- if(best.fields.ps===undefined||best.fields.feeder===undefined||best.fields.tp===undefined||((best.fields.lat===undefined||best.fields.lng===undefined)&&best.fields.coords===undefined))throw Error('NS/PS, Fider, TP raqami va GPS ustunlari aniqlanmadi. Ustun nomlarini tekshiring.');
- const scope=qs('tpbi-mode').value==='district'?qs('tpbi-district').value:qs('tpbi-region').value;
- if(!scope||!folders[scope])throw Error('Import hududi tanlanmagan.');
- if(qs('tpbi-mode').value==='province'&&best.fields.district===undefined)throw Error('Viloyat bo‘yicha yuklashda TETK/tuman ustuni kerak; hudud aniqlanmaydi.');
- preview=[];const seen=new Set();const list=raw.slice(best.index+1).filter(row=>row.some(c=>String(c||'').trim()));if(list.length>MAX_ROWS)throw Error(`Eng ko‘pi ${MAX_ROWS} ta qator. Faylni qismlarga bo‘ling.`);
- list.forEach((row,idx)=>{
-  const line=best.index+idx+2,psRaw=row[best.fields.ps],feederRaw=row[best.fields.feeder],tpRaw=row[best.fields.tp];
-  const typed=typeAndNumber(tpRaw,raw[best.index][best.fields.tp]),gps=parseGPS(row,best.fields);
-  const result={line,name:typed.name,path:'',status:'error',message:'',workZoneLabel:'—',folderId:'',districtId:'',zoneIds:[],gps,typed};
-  if(!typed.num){result.message='TP raqami aniqlanmadi';preview.push(result);return;}
-  if(!gps){result.message='GPS koordinatasi noto‘g‘ri';preview.push(result);return;}
-  let area=scope;
-  if(best.fields.district!==undefined&&String(row[best.fields.district]||'').trim()){
-   const matching=findDistrictFromName(row[best.fields.district],scope);
-   if(matching.length!==1){result.message=matching.length?'TET/ShET nomi takrorlangan':'TET/ShET topilmadi';preview.push(result);return;}
-   area=matching[0];
+const COLUMN_LABELS={region:'Viloyat/HF',district:'TET/ShET',ps:'NS/PS',feeder:'Fider',tp:'TP raqami',lat:'Kenglik (lat)',lng:'Uzunlik (lng)',coords:'Umumiy GPS',zone:'U/J'};
+let mappingHeaders=[],mappingDefaults={},mappingFileName='';
+function columnMappings(headers,defaults){
+ const details=qs('tpbi-column-box'),root=qs('tpbi-column-mapping');if(!details||!root)return;
+ const same=mappingFileName===(qs('tpbi-file').files[0]||{}).name&&mappingHeaders.join('\u0000')===headers.join('\u0000');
+ if(same)return;
+ mappingHeaders=headers.map(String);mappingDefaults={...defaults};mappingFileName=(qs('tpbi-file').files[0]||{}).name||'';
+ root.replaceChildren();
+ for(const [key,title] of Object.entries(COLUMN_LABELS)){
+  const label=document.createElement('label');label.textContent=title;const sel=document.createElement('select');sel.dataset.column=key;
+  putOption(sel,'','— Yo‘q / ishlatilmaydi —');
+  headers.forEach((value,i)=>putOption(sel,String(i),`${i+1}. ${value||'Nomsiz ustun'}`));
+  if(defaults[key]!==undefined)sel.value=String(defaults[key]);
+  label.append(sel);root.append(label);
+ }
+ details.hidden=false;
+}
+function activeMapping(defaults){
+ const box=qs('tpbi-column-box');if(!box||box.hidden)return defaults;
+ const fields={};box.querySelectorAll('select[data-column]').forEach(el=>{if(el.value!=='')fields[el.dataset.column]=Number(el.value);});return fields;
+}
+async function makePreview(){
+ if(!isAdmin()||currentState==='loading'||currentState==='saving')return;
+ const file=qs('tpbi-file').files[0];if(!file){qs('tpbi-status').textContent='Excel faylni tanlang.';return;}
+ currentState='loading';qs('tpbi-preview').disabled=true;qs('tpbi-save').disabled=true;
+ qs('tpbi-status').textContent='Fayl va papkalar tekshirilmoqda…';startProgress('Import ma’lumotlarini olish');setSelectionDisabled(true);
+ try{
+  await loadLookup();
+  const selection=selectedScope();
+  updateProgress('Excel fayl o‘qilmoqda',0,0);
+  const raw=await loadRows(file);if(!raw.length)throw Error('Jadval bo‘sh.');
+  let best={score:-1,index:0,fields:{}};
+  raw.slice(0,20).forEach((row,i)=>{
+   const matched=findHeader(row);
+   const headerSignals=Object.keys(matched.fields).filter(x=>['tp','lat','lng','coords','ps','feeder','district'].includes(x)).length;
+   // KTP-5 yozilgan ma’lumot qatorini nomi noma’lum ustunlar o‘rniga sarlavha deb qabul qilmaymiz.
+   if(headerSignals>=2&&matched.score>best.score)best={...matched,index:i};
+  });
+  const headers=raw[best.index];columnMappings(headers,best.fields);
+  const fields=activeMapping(best.fields);
+  if(fields.tp===undefined||((fields.lat===undefined||fields.lng===undefined)&&fields.coords===undefined))
+   throw Error('TP raqami va GPS ustunlari aniqlanmadi. «Excel ustunlarini moslashtirish» bo‘limidan tanlang.');
+  if(!selection.ps&&fields.ps===undefined)throw Error('PS tanlanmagan va Excelda NS/PS ustuni ko‘rsatilmagan.');
+  if(!selection.feeder&&fields.feeder===undefined)throw Error('Fider tanlanmagan va Excelda Fider ustuni ko‘rsatilmagan.');
+  if(!selection.district&&fields.district===undefined)throw Error('Barcha tumanlar tanlangan. Excelda TETK/tuman ustunini ko‘rsating yoki bitta tuman tanlang.');
+  const rows=raw.slice(best.index+1).map((row,idx)=>({row,line:best.index+idx+2})).filter(x=>x.row.some(c=>String(c??'').trim()));
+  if(rows.length>MAX_ROWS)throw Error(`Eng ko‘pi ${MAX_ROWS} ta qator. Faylni qismlarga bo‘ling.`);
+  preview=[];const seen=new Set();
+  // Qidiruvlarni bir marta indekslaymiz — har qatorda butun bazani qayta aylanmaymiz.
+  const cacheDistrict=new Map(),cachePS=new Map(),cacheFeeder=new Map();
+  const existingIndex=new Map();
+  for(const tp of Object.values(existingTPs)){
+   if(!tp)continue;const k=existingKey(tp),id=k.folderId;if(!id||!k.number)continue;
+   const raw=base(tp.name||'');const type=/\b(?:gktp|ktp|tp)\b/.test(raw)?k.type:'*';
+   for(const z of [type])existingIndex.set(`${id}|${k.number}|${z}`,true);
+   for(const folder of Object.keys(tp.folders||{}))if(tp.folders[folder])existingIndex.set(`${folder}|${k.number}|${type}`,true);
   }
-  if(qs('tpbi-mode').value==='district'&&area!==scope){result.message='Boshqa tuman/shahar qatori';preview.push(result);return;}
-  const pss=explicitPsCandidates(psRaw,area);
-  if(pss.length!==1){result.message=pss.length?'Bir nechta PS mos keldi':'PS topilmadi';preview.push(result);return;}
-  const feeders=findFeeder(pss[0],feederRaw);
-  if(feeders.length!==1){result.message=feeders.length?'Bir nechta fider mos keldi':'Fider topilmadi';preview.push(result);return;}
-  const feeder=feeders[0];result.folderId=feeder;result.districtId=findDistrictAncestor(feeder,scope);result.path=path(feeder);
-  const duplicate=matchExisting(feeder,typed);
-  if(duplicate.length){result.status='duplicate';result.message=`Mavjud TP — takror kiritilmaydi (${duplicate.length})`;preview.push(result);return;}
-  const key=feeder+'|'+typed.num+'|'+typed.type;
-  if(seen.has(key)){result.message='Excel ichida takroriy TP';preview.push(result);return;}
-  seen.add(key);
-  const zone=pickZones(feeder,row,best.fields.zone);result.zoneIds=zone.ids;
-  if(zone.ids.length){result.status='ready';result.message='Importga tayyor';result.workZoneLabel=zone.ids.map(z=>zones[z].name||z).join(', ');}
-  else{result.status='unassigned';result.message='Ustalik joyi kiritilmagan';result.workZoneLabel='Ustalik joyi kiritilmagan';}
-  preview.push(result);
- });
- imported=false;currentState='ready';qs('tpbi-status').textContent='Tekshiruv yakunlandi. Faqat mos papka topilgan va bazada mavjud bo‘lmagan obyektlar saqlanadi.';render();
- }catch(e){currentState='error';qs('tpbi-status').textContent='Xato: '+(e.message||e);preview=[];render();}finally{qs('tpbi-preview').disabled=false;}}
+  for(let idx=0;idx<rows.length;idx++){
+   const {row,line}=rows[idx];const psRaw=fields.ps===undefined?'':String(row[fields.ps]||'').trim();
+   const feederRaw=fields.feeder===undefined?'':String(row[fields.feeder]||'').trim();const tpRaw=row[fields.tp];
+   const typed=typeAndNumber(tpRaw,headers[fields.tp]),gps=parseGPS(row,fields);
+   const result={line,name:typed.name,path:'',status:'error',message:'',workZoneLabel:'—',folderId:'',districtId:'',zoneIds:[],gps,typed};
+   preview.push(result);
+   const regionRaw=fields.region===undefined?'':String(row[fields.region]||'').trim();
+   if(regionRaw&&regionKey(regionRaw)!==regionKey((folders[selection.region]||{}).name)){
+    result.message='Excel viloyati/HF tanlangan viloyatga mos emas';continue;
+   }
+   if(!typed.num){result.message='TP raqami aniqlanmadi';continue;}
+   if(!gps){result.message='GPS koordinatasi noto‘g‘ri';continue;}
+   let area=selection.district||selection.region;
+   const districtRaw=fields.district===undefined?'':String(row[fields.district]||'').trim();
+   if(districtRaw){
+    const key=`${selection.region}|${districtRaw}`;
+    if(!cacheDistrict.has(key))cacheDistrict.set(key,findDistrictFromName(districtRaw,selection.region));
+    const matches=cacheDistrict.get(key);
+    if(selection.district){if(!matches.includes(selection.district)){result.message='Excel TETK ustuni tanlangan tumanga mos emas';continue;}}
+    else if(matches.length!==1){result.message=matches.length?'TET/ShET nomi takrorlangan':'TET/ShET topilmadi';continue;}
+    area=selection.district||matches[0];
+   }
+   let psId=selection.ps;
+   if(psId){
+    if(psRaw){const key=`${area}|${psRaw}`;if(!cachePS.has(key))cachePS.set(key,explicitPsCandidates(psRaw,area));
+     if(!cachePS.get(key).includes(psId)){result.message='Excel NS/PS ustuni tanlangan PSga mos emas';continue;}}
+   }else{
+    const key=`${area}|${psRaw}`;if(!cachePS.has(key))cachePS.set(key,explicitPsCandidates(psRaw,area));
+    const found=cachePS.get(key);if(found.length!==1){result.message=found.length?'Bir nechta PS mos keldi':'PS topilmadi';continue;}
+    psId=found[0];
+   }
+   let feeder=selection.feeder;
+   if(feeder){
+    if(feederRaw){const key=`${psId}|${feederRaw}`;if(!cacheFeeder.has(key))cacheFeeder.set(key,findFeeder(psId,feederRaw));
+     if(!cacheFeeder.get(key).includes(feeder)){result.message='Excel fideri tanlangan fiderga mos emas';continue;}}
+   }else{
+    const key=`${psId}|${feederRaw}`;if(!cacheFeeder.has(key))cacheFeeder.set(key,findFeeder(psId,feederRaw));
+    const found=cacheFeeder.get(key);if(found.length!==1){result.message=found.length?'Bir nechta fider mos keldi':'Fider topilmadi';continue;}
+    feeder=found[0];
+   }
+   result.folderId=feeder;result.districtId=findDistrictAncestor(feeder,selection.region);result.path=path(feeder);
+   if(existingIndex.has(`${feeder}|${typed.num}|${typed.type}`)||existingIndex.has(`${feeder}|${typed.num}|*`)){
+    result.status='duplicate';result.message='Mavjud TP — takror kiritilmaydi';continue;
+   }
+   const key=feeder+'|'+typed.num+'|'+typed.type;
+   if(seen.has(key)){result.message='Excel ichida takroriy TP';continue;}
+   seen.add(key);
+   const zone=pickZones(feeder,row,fields.zone);result.zoneIds=zone.ids;
+   if(zone.ids.length){result.status='ready';result.message='Importga tayyor';result.workZoneLabel=zone.ids.map(z=>zones[z].name||z).join(', ');}
+   else{result.status='unassigned';result.message='Ustalik joyi kiritilmagan';result.workZoneLabel='Ustalik joyi kiritilmagan';}
+   if((idx+1)%75===0||idx===rows.length-1){updateProgress('Excel qatorlari tekshirilmoqda',idx+1,rows.length);render();await tick();}
+  }
+  imported=false;currentState='ready';qs('tpbi-status').textContent='Tekshiruv tugadi. Jadval natijasini ko‘rib, «Importni tasdiqlash» tugmasini bosing.';render();
+ }catch(e){currentState='error';qs('tpbi-status').textContent='Tekshirish xatosi: '+(e.message||e);preview=[];render();}
+ finally{qs('tpbi-preview').disabled=false;finishProgress();setSelectionDisabled(false);}
+}
 async function writeChiefNotices(group,actor,importId){const db=firebase.database();const stats={sent:0,unrouted:[]};
  for(const [districtId,rows] of group){const chiefs=districtChiefs(districtId);
   if(!chiefs.length){stats.unrouted.push(path(districtId));continue;}
@@ -232,13 +397,15 @@ async function saveAll(){
  if(!isAdmin()||currentState==='saving'||!preview.some(r=>r.status==='ready'||r.status==='unassigned'))return;
  if(!window.confirm('Tekshirilgan yangi TP/KTP/GKTP larni Firebase bazasiga qo‘shishni tasdiqlaysizmi? Mavjud obyektlar o‘zgarmaydi.'))return;
  const actor=currentUser(),db=firebase.database(),importId=db.ref('TPs').push().key;
- currentState='saving';qs('tpbi-save').disabled=true;qs('tpbi-preview').disabled=true;
+ currentState='saving';qs('tpbi-save').disabled=true;qs('tpbi-preview').disabled=true;startProgress('Import boshlanmoqda');setSelectionDisabled(true);
  const missing=new Map();let done=0,failed=0;
  // Previewdan keyin yangi TP paydo bo'lgan bo'lsa takror yaratmaymiz.
- try{existingTPs=(await db.ref('TPs').once('value')).val()||existingTPs;}catch(e){currentState='ready';qs('tpbi-preview').disabled=false;qs('tpbi-status').textContent='Joriy bazani qayta tekshirib bo‘lmadi. Saqlash bekor qilindi: '+(e.message||e);render();return;}
+ try{updateProgress('Firebase: mavjud TPlar tekshirilmoqda',0,0);existingTPs=(await readWithTimeout(db.ref('TPs').once('value'),'TPs')).val()||existingTPs;}catch(e){currentState='ready';qs('tpbi-preview').disabled=false;qs('tpbi-status').textContent='Joriy bazani qayta tekshirib bo‘lmadi. Saqlash bekor qilindi: '+(e.message||e);render();finishProgress();setSelectionDisabled(false);return;}
  const queue=preview.filter(r=>r.status==='ready'||r.status==='unassigned');
+ updateProgress('Mavjud TP lar takroriyligi tekshirilmoqda',0,queue.length);
  const unique=[];for(const r of queue){if(matchExisting(r.folderId,r.typed).length){r.status='duplicate';r.message='Saqlashdan avval bazada mavjudligi aniqlanib, o‘tkazib yuborildi';}else unique.push(r);}
  for(let offset=0;offset<unique.length;offset+=CHUNK_SIZE){
+  updateProgress('Firebasega saqlanmoqda',offset,unique.length);
   const pack=unique.slice(offset,offset+CHUNK_SIZE);
   const entries=pack.map(r=>{
     const id=db.ref('TPs').push().key,now=Date.now();
@@ -255,10 +422,14 @@ async function saveAll(){
      createdByRole:'Bosh administrator',updatedAt:now,updatedBy:actor.fullName||'Bosh admin'};
     return {id,value,before:null,row:r};
   });
-  let batchSucceeded=false;
+  let batchSucceeded=false,batchError='';
   if(window.HETKData&&typeof window.HETKData.saveTPsBatch==='function'){
    try{await window.HETKData.saveTPsBatch(entries);batchSucceeded=true;}
-   catch(e){console.warn('TP import paketi qayta alohida sinab ko‘riladi:',e);}
+   catch(e){batchError=String(e.message||e);console.error('TP paketi tasdiqlanmadi. Qayta yozilmaydi:',e);}
+  }
+  if(batchError){
+   for(const item of entries){item.row.status='error';item.row.message='Firebase paketi xatosi: '+batchError+'. Baza tekshirilsin; avtomatik qayta yozilmadi.';failed++;}
+   updateProgress('Saqlashda xato yuz berdi',done+failed,unique.length);render();break;
   }
   for(const item of entries){const r=item.row;
    try{
@@ -268,20 +439,21 @@ async function saveAll(){
     existingTPs[item.id]=item.value;done++;
    }catch(e){failed++;r.status='error';r.message='Saqlash xatosi: '+(e.message||e);}
   }
-  qs('tpbi-status').textContent=`Saqlanmoqda: ${done} ta tayyor, ${failed} ta xato`;render();
+  updateProgress('Firebasega saqlanmoqda',done+failed,unique.length);qs('tpbi-status').textContent=`Saqlanmoqda: ${done} ta saqlandi, ${failed} ta xato`;render();
   await new Promise(resolve=>setTimeout(resolve,25));
  }
+ updateProgress('Bosh muhandislarga bildirishnomalar',0,0);
  let noticeInfo={sent:0,unrouted:[]},noticeError='';
  try{noticeInfo=await writeChiefNotices(missing,actor,importId);}catch(e){noticeError=String(e.message||e);}
- currentState='complete';imported=true;render();qs('tpbi-preview').disabled=false;
+ currentState='complete';imported=true;render();qs('tpbi-preview').disabled=false;finishProgress();setSelectionDisabled(false);
  qs('tpbi-status').textContent=`Import natijasi: ${done} ta saqlandi, ${failed} ta xato. Bosh muhandislarga ${noticeInfo.sent} ta xabarnoma yozildi.${noticeInfo.unrouted.length?' Bosh muhandis topilmagan hududlar: '+noticeInfo.unrouted.join('; ')+'.':''}${noticeError?' Bildirishnoma xatosi: '+noticeError:''}`;
 }
 function downloadReport(){if(!preview.length)return;const lines=[['Qator','TP nomi','Papka','U/J','Holat','Natija'],...preview.map(r=>[r.line,r.name,r.path,r.workZoneLabel,r.status,r.message])];
- const csv='\uFEFF'+lines.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ const csv='\uFEFF'+lines.map(row=>row.map(value=>{const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"';}).join(';')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='HETK-TP-import-natija.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 async function refresh(){if(!isAdmin())return;ensureProfileTab();try{await loadLookup();}catch(e){qs('tpbi-status').textContent='Papka yuklanmadi: '+(e.message||e);}}
 document.addEventListener('hetk-profile-opened',()=>{ensureProfileTab();if(isAdmin())refresh();});
 document.addEventListener('hetk-auth-user-updated',ensureProfileTab);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureProfileTab);else ensureProfileTab();
-window.HETKTPBulkImport={base,norm,typeAndNumber,findHeader,parseGPS,loadRows,findFeeder,findDistrictFromName,pickZones,districtChiefs,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
+window.HETKTPBulkImport={base,norm,typeAndNumber,findHeader,parseGPS,loadRows,findFeeder,findDistrictFromName,pickZones,districtChiefs,selectedScope,feederFolderIds,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
 })();
