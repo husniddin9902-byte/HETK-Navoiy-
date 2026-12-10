@@ -19,3 +19,20 @@
 .tpbi-error{color:#b03936;font-weight:700}
 .tpbi-duplicate{color:#586c7e}
 #tpbi-status{min-height:22px;font-size:13px;color:inherit;line-height:1.5}
+/* v90: viloyat/HF -> TET/ShET -> PS -> fider, ochiq jarayon indikatorlari. */
+.tpbi-wrap{max-width:1200px!important}
+.tpbi-controls{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end}
+.tpbi-controls select:disabled{opacity:.58;background:#e9eef3}
+.tpbi-column-box{margin:8px 0 14px;border:1px solid #86a9c1;border-radius:10px;padding:12px;background:rgba(51,129,175,.08)}
+.tpbi-column-box summary{cursor:pointer;font-weight:700;font-size:14px;margin-bottom:9px}
+.tpbi-mapping{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tpbi-mapping label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600}
+.tpbi-mapping select{background:white;border:1px solid #aac8d9;border-radius:7px;padding:8px;color:#12354a;min-width:0;width:100%}
+.tpbi-progress{padding:11px 13px;margin:11px 0;border:1px solid #629dc4;border-radius:10px;background:rgba(16,119,174,.11);font-size:13px;font-weight:600}
+.tpbi-progress[hidden],.tpbi-column-box[hidden]{display:none!important}
+.tpbi-progress-track{height:9px;border-radius:99px;background:rgba(115,140,159,.22);overflow:hidden;margin-top:9px}
+#tpbi-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#1284c2,#29b68d);transition:width .18s ease}
+#tpbi-progress-bar.tpbi-indeterminate{animation:tpbi-progress-slide 1.6s linear infinite;transform-origin:left;}
+@keyframes tpbi-progress-slide{0%{transform:translateX(-100%) scaleX(.35)}50%{transform:translateX(0) scaleX(.65)}100%{transform:translateX(100%) scaleX(.35)}}
+@media(max-width:650px){.tpbi-controls{grid-template-columns:1fr 1fr}.tpbi-mapping{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.tpbi-controls,.tpbi-mapping{grid-template-columns:1fr}}
