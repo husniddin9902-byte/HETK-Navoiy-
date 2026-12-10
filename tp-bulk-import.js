@@ -1,4 +1,4 @@
-/* HETK Navoiy v90 — Bosh admin TP/KTP/GKTP ommaviy importi.
+/* HETK Navoiy v91 — Bosh admin TP/KTP/GKTP ommaviy importi.
    Mavjud TPs/TPsBy... indekslari HETKData.saveTP orqali yangilanadi.
    Faqat mavjud PS/fiderlarga biriktiradi; noto'g'ri moslikda import qilmaydi. */
 (function(){
@@ -127,6 +127,19 @@ function explicitPsCandidates(psRaw,within){const k=norm(psRaw);if(!k)return [];
  matches=possible.filter(id=>{let a=norm(folders[id].name).replace(/(?:^|\s)\d{2,3}\s+\d{1,3}(?:\s|$)/g,' ').trim();return a&&a===k;});
  return matches;
 }
+// Ayrim hududiy Excel jadvallarida NS/PS ustuni faqat kuchlanishni (35/10) bildiradi.
+// Kuchlanish PS identifikatori emas; bunday qator faqat PS papkasi oldindan tanlanganda qabul qilinadi.
+function voltageOnly(raw){
+ const s=String(raw??'').trim();
+ const m=s.match(/^(?:(?:ps|ns|пс|нс)\s*[-:]?\s*)?(\d{1,3})\s*\/\s*(\d{1,3})\s*(?:k[vв]|кв)?$/i);
+ return m?Number(m[1])+'/'+Number(m[2]):'';
+}
+function selectedPSVoltageMatches(psId,raw){
+ const vol=voltageOnly(raw),f=folders[psId];if(!vol||!f)return false;
+ const named=String(f.name||'').match(/(\d{1,3})\s*\/\s*(\d{1,3})/);
+ // Nomda kuchlanish yozilmagan bo'lsa Excelning birgina kuchlanishi PSni rad etishga asos bo'lmaydi.
+ return !named||Number(named[1])+'/'+Number(named[2])===vol;
+}
 function feederKey(s){return norm(s).replace(/^(?:l|f)\s+/g,'').replace(/\b(?:6|10)\s*kv\b/g,'').replace(/\b(?:6|10)\b$/g,'').replace(/\s+/g,' ').trim();}
 function findFeeder(psId,raw){const wanted=feederKey(raw);if(!wanted)return [];
  const possible=Object.keys(folders).filter(id=>id!==psId&&inside(id,psId)&&!isPS(folders[id])&&
@@ -178,7 +191,7 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
     <label>4. Fider<select id="tpbi-feeder"><option value="">Barcha fiderlar</option></select></label>
     <label>5. Excel (.xlsx / .csv)<input type="file" id="tpbi-file" accept=".xlsx,.csv"></label>
    </div>
-   <p class="tpbi-note">Excel namunasi majburiy emas. Belgilangan PS/fider uchun jadvalda ularning ustunlari bo‘lmasa ham bo‘ladi; TP raqami va GPS ma’lumotlari kerak. Importdan avval ustunlarni moslashtirish mumkin.</p>
+   <p class="tpbi-note">Excel namunasi majburiy emas. TETK/ShET — tuman/shahar, HF — viloyat. Ustunlarni tekshiring: TETKni «Viloyat/HF»ga emas, «TET/ShET»ga moslang. Aniq PS/fider tanlansa, TP raqami va GPS yetadi.</p>
    <details id="tpbi-column-box" class="tpbi-column-box" hidden open><summary>Excel ustunlarini moslashtirish</summary><div id="tpbi-column-mapping" class="tpbi-mapping"></div></details>
    <div class="tpbi-actions"><button type="button" id="tpbi-preview" class="tpbi-main">Tekshirish</button><button type="button" id="tpbi-save" disabled>Importni tasdiqlash</button><button type="button" id="tpbi-export">Natijani CSV olish</button></div>
    <p id="tpbi-status" role="status" aria-live="polite"></p>
@@ -264,7 +277,7 @@ function render(){const tbody=qs('tpbi-rows'),stats=qs('tpbi-summary'),save=qs('
  tbody.innerHTML=view.map(r=>`<tr><td>${r.line}</td><td>${escape(r.name||'—')}</td><td>${escape(r.path||'—')}</td><td>${escape(r.workZoneLabel||'—')}</td><td class="tpbi-${escape(r.status)}">${escape(r.message)}</td></tr>`).join('');
  if(preview.length>300)tbody.insertAdjacentHTML('beforeend',`<tr><td colspan="5">Yana ${preview.length-300} ta qator (CSV hisobotda barchasi mavjud).</td></tr>`);
  save.disabled=!preview.some(r=>['ready','unassigned'].includes(r.status))||currentState==='saving'||!isAdmin();}
-const COLUMN_LABELS={region:'Viloyat/HF',district:'TET/ShET',ps:'NS/PS',feeder:'Fider',tp:'TP raqami',lat:'Kenglik (lat)',lng:'Uzunlik (lng)',coords:'Umumiy GPS',zone:'U/J'};
+const COLUMN_LABELS={region:'Viloyat/HF (bo‘lsa)',district:'TET/ShET / TETK',ps:'NS/PS',feeder:'Fider',tp:'TP raqami',lat:'Kenglik (lat)',lng:'Uzunlik (lng)',coords:'Umumiy GPS',zone:'U/J'};
 let mappingHeaders=[],mappingDefaults={},mappingFileName='';
 function columnMappings(headers,defaults){
  const details=qs('tpbi-column-box'),root=qs('tpbi-column-mapping');if(!details||!root)return;
@@ -308,10 +321,10 @@ async function makePreview(){
    throw Error('TP raqami va GPS ustunlari aniqlanmadi. «Excel ustunlarini moslashtirish» bo‘limidan tanlang.');
   if(!selection.ps&&fields.ps===undefined)throw Error('PS tanlanmagan va Excelda NS/PS ustuni ko‘rsatilmagan.');
   if(!selection.feeder&&fields.feeder===undefined)throw Error('Fider tanlanmagan va Excelda Fider ustuni ko‘rsatilmagan.');
-  if(!selection.district&&fields.district===undefined)throw Error('Barcha tumanlar tanlangan. Excelda TETK/tuman ustunini ko‘rsating yoki bitta tuman tanlang.');
+  if(!selection.district&&fields.district===undefined&&fields.region===undefined)throw Error('Barcha tumanlar tanlangan. Excelda TETK/tuman ustunini ko‘rsating yoki bitta tuman tanlang.');
   const rows=raw.slice(best.index+1).map((row,idx)=>({row,line:best.index+idx+2})).filter(x=>x.row.some(c=>String(c??'').trim()));
   if(rows.length>MAX_ROWS)throw Error(`Eng ko‘pi ${MAX_ROWS} ta qator. Faylni qismlarga bo‘ling.`);
-  preview=[];const seen=new Set();
+  preview=[];const seen=new Set();let interpretedDistrictRows=0;
   // Qidiruvlarni bir marta indekslaymiz — har qatorda butun bazani qayta aylanmaymiz.
   const cacheDistrict=new Map(),cachePS=new Map(),cacheFeeder=new Map();
   const existingIndex=new Map();
@@ -328,26 +341,63 @@ async function makePreview(){
    const result={line,name:typed.name,path:'',status:'error',message:'',workZoneLabel:'—',folderId:'',districtId:'',zoneIds:[],gps,typed};
    preview.push(result);
    const regionRaw=fields.region===undefined?'':String(row[fields.region]||'').trim();
-   if(regionRaw&&regionKey(regionRaw)!==regionKey((folders[selection.region]||{}).name)){
-    result.message='Excel viloyati/HF tanlangan viloyatga mos emas';continue;
-   }
    if(!typed.num){result.message='TP raqami aniqlanmadi';continue;}
    if(!gps){result.message='GPS koordinatasi noto‘g‘ri';continue;}
    let area=selection.district||selection.region;
    const districtRaw=fields.district===undefined?'':String(row[fields.district]||'').trim();
+   // Xatirchi TETK kabi qiymat Excelning «Viloyat/HF» ustuniga xato
+   // moslangan bo'lishi mumkin. Uni faqat TANLANGAN viloyat ichida yagona
+   // TET/ShET sifatida tasdiqlasak tumanga ko'chiramiz; boshqa viloyatga o'tkazmaymiz.
+   let districtFromRegion='';
+   if(regionRaw&&regionKey(regionRaw)!==regionKey((folders[selection.region]||{}).name)){
+    const key=`${selection.region}|${regionRaw}`;
+    if(!cacheDistrict.has(key))cacheDistrict.set(key,findDistrictFromName(regionRaw,selection.region));
+    const hits=cacheDistrict.get(key);
+    if(hits.length===1){
+     districtFromRegion=hits[0];
+     if(selection.district&&districtFromRegion!==selection.district){
+      result.message=`Excelda «${regionRaw}» tumani bor, lekin boshqa TET/ShET tanlangan`;continue;
+     }
+    }else{
+     const hint=hits.length?'TET/ShET nomi takrorlangan':`«${regionRaw}» tanlangan «${(folders[selection.region]||{}).name||'viloyat'}» ichidan topilmadi`;
+     result.message=`Hudud mos kelmadi: ${hint}. Excel ustunlarini tekshiring`;continue;
+    }
+   }
    if(districtRaw){
     const key=`${selection.region}|${districtRaw}`;
     if(!cacheDistrict.has(key))cacheDistrict.set(key,findDistrictFromName(districtRaw,selection.region));
     const matches=cacheDistrict.get(key);
     if(selection.district){if(!matches.includes(selection.district)){result.message='Excel TETK ustuni tanlangan tumanga mos emas';continue;}}
     else if(matches.length!==1){result.message=matches.length?'TET/ShET nomi takrorlangan':'TET/ShET topilmadi';continue;}
+    if(districtFromRegion&&!matches.includes(districtFromRegion)){
+     result.message='Excelning Viloyat/HF va TETK ustunlari turli tumanlarga tegishli';continue;
+    }
     area=selection.district||matches[0];
+   }else if(districtFromRegion){
+    area=selection.district||districtFromRegion;
    }
+   if(!selection.district&&!districtRaw&&!districtFromRegion){
+    result.message='TET/ShET aniqlanmadi. Tuman tanlang yoki Excelda TETK ustunini moslang';continue;
+   }
+   if(districtFromRegion)interpretedDistrictRows++;
+   // Excelning NS ustunida faqat 35/10 bo'lishi PS nomi degani emas.
+   // Noto'g'ri PSga taxminiy yozmasdan, avval foydalanuvchi aniq PS tanlasin.
    let psId=selection.ps;
    if(psId){
-    if(psRaw){const key=`${area}|${psRaw}`;if(!cachePS.has(key))cachePS.set(key,explicitPsCandidates(psRaw,area));
-     if(!cachePS.get(key).includes(psId)){result.message='Excel NS/PS ustuni tanlangan PSga mos emas';continue;}}
+    if(psRaw){
+     if(voltageOnly(psRaw)){
+      if(!selectedPSVoltageMatches(psId,psRaw)){
+       result.message=`Excel NS kuchlanishi (${psRaw}) tanlangan PS kuchlanishiga mos emas`;continue;
+      }
+     }else{
+      const key=`${area}|${psRaw}`;if(!cachePS.has(key))cachePS.set(key,explicitPsCandidates(psRaw,area));
+      if(!cachePS.get(key).includes(psId)){result.message='Excel NS/PS ustuni tanlangan PSga mos emas';continue;}
+     }
+    }
    }else{
+    if(voltageOnly(psRaw)){
+     result.message=`Excel NS ustunida faqat «${psRaw}» kuchlanish bor. Tepadan aniq PSni tanlang`;continue;
+    }
     const key=`${area}|${psRaw}`;if(!cachePS.has(key))cachePS.set(key,explicitPsCandidates(psRaw,area));
     const found=cachePS.get(key);if(found.length!==1){result.message=found.length?'Bir nechta PS mos keldi':'PS topilmadi';continue;}
     psId=found[0];
@@ -373,7 +423,16 @@ async function makePreview(){
    else{result.status='unassigned';result.message='Ustalik joyi kiritilmagan';result.workZoneLabel='Ustalik joyi kiritilmagan';}
    if((idx+1)%75===0||idx===rows.length-1){updateProgress('Excel qatorlari tekshirilmoqda',idx+1,rows.length);render();await tick();}
   }
-  imported=false;currentState='ready';qs('tpbi-status').textContent='Tekshiruv tugadi. Jadval natijasini ko‘rib, «Importni tasdiqlash» tugmasini bosing.';render();
+  imported=false;currentState='ready';
+  const readyCount=preview.filter(r=>['ready','unassigned'].includes(r.status)).length;
+  const errorRows=preview.filter(r=>r.status==='error');
+  const errors=new Map();errorRows.forEach(r=>errors.set(r.message,(errors.get(r.message)||0)+1));
+  const frequent=[...errors].sort((a,b)=>b[1]-a[1])[0];
+  qs('tpbi-status').textContent=`Tekshiruv tugadi. ${readyCount} ta importga tayyor, ${errorRows.length} ta xato.`+
+   (interpretedDistrictRows?` Excelda viloyat ustunidagi TETK qiymatlari ${interpretedDistrictRows} qatorda tumanga moslandi.`:'')+
+   (frequent?` Eng ko‘p xato: ${frequent[0]} (${frequent[1]} qator).`:'')+
+   (readyCount?' Ma’lumotlarni tekshirib, «Importni tasdiqlash»ni bosing.':' Importga tayyor qator yo‘q, ustunlar va hududni tekshiring.');
+  render();
  }catch(e){currentState='error';qs('tpbi-status').textContent='Tekshirish xatosi: '+(e.message||e);preview=[];render();}
  finally{qs('tpbi-preview').disabled=false;finishProgress();setSelectionDisabled(false);}
 }
