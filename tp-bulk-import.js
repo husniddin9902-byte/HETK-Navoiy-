@@ -1,4 +1,4 @@
-/* HETK Navoiy v91 — Bosh admin TP/KTP/GKTP ommaviy importi.
+/* HETK Navoiy v93 — Bosh admin TP/KTP/GKTP ommaviy importi.
    Mavjud TPs/TPsBy... indekslari HETKData.saveTP orqali yangilanadi.
    Faqat mavjud PS/fiderlarga biriktiradi; noto'g'ri moslikda import qilmaydi. */
 (function(){
@@ -75,13 +75,13 @@ function parseGPS(row,fields){let lat=validLatitude(row[fields.lat]),lng=validLo
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<36.5||lat>46||lng<55||lng>75)return null;
  return {lat,lng};}
 function findHeader(cols){const keys={
- district:['tetk','tuman','shahar','res','rayon','hudud','tuman shahar','tet','shet','tuman nomi','res nomi'],
- ps:['ns','ps','podstansiya','nimstansiya','podstansiya nomi','ns nomi','ps nomi'],
+ district:['tetk','tuman','shahar','res','rayon','hudud','tuman shahar','tet','shet','tuman nomi','res nomi','esp','elektr taminoti korxonasi'],
+ ps:['ns','ps','podstansiya','podstantsiya','nimstansiya','podstansiya nomi','podstantsiya nomi','ns nomi','ps nomi'],
  feeder:['fider','fedir','linya','liniya','feeder','fider nomi','fider liniya'],
  tp:['tp','ktp','gktp','tp raqami','ktp raqami','tp ktp','transformator punkti','tp nomi','tp ktp raqami'],
- lat:['lat','latitude','kenglik','shimoliy kenglik','gps kenglik'],
- lng:['lng','lon','long','longitude','uzunlik','sharqiy uzunlik','gps uzunlik'],
- coords:['gps','koordinata','koordinatalar','geolokatsiya','location','geografik koordinata'],
+ lat:['lat','latitude','kenglik','shimoliy kenglik','gps kenglik','shirota'],
+ lng:['lng','lon','long','longitude','uzunlik','sharqiy uzunlik','gps uzunlik','dolgota'],
+ coords:['gps','koordinata','koordinatalar','kordinata','kordinatalar','geolokatsiya','location','geografik koordinata'],
  zone:['uj','u j','ustalik joyi','ustalik','uj raqami','uj nomi','master'],
  region:['viloyat','oblast','filial','region']
  };let match={},score=0;cols.forEach((h,i)=>{const n=base(h);Object.entries(keys).forEach(([key,aliases])=>{if(match[key]===undefined&&(aliases.some(a=>n===a||(a.length<5?n.split(' ').includes(a):n.includes(a))))){match[key]=i;score++;}});});
@@ -119,13 +119,26 @@ function onlyCandidatesWithin(ids,scope){return ids.filter(id=>inside(id,scope))
 function findDistrictFromName(raw,scope){const wanted=norm(raw);if(!wanted)return [];
  return Object.keys(folders).filter(id=>inside(id,scope)&&isDistrict(folders[id])&&matchesName(folders[id].name,raw))
   .filter(id=>!ancestors(id).slice(1).some(parent=>inside(parent,scope)&&isDistrict(folders[parent])&&matchesName(folders[parent].name,raw)));}
-function explicitPsCandidates(psRaw,within){const k=norm(psRaw);if(!k)return [];
+// Bu ikki transliteratsiya amaliy Excel namunasida ayni PS nomining variantlari.
+// Umumiy u/o almashtirish QILINMAYDI: begona PSlarga noto'g'ri biriktirib qo'ymaslik kerak.
+function psMatchKey(value){return norm(value).replace(/\bxujaqul\b/g,'xojaqul');}
+function psVoltage(value){const m=String(value||'').match(/(\d{1,3})\s*\/\s*(\d{1,3})/);return m?Number(m[1])+'/'+Number(m[2]):'';}
+function psCore(value){return psMatchKey(value).replace(/(?:^|\s)\d{2,3}\s+\d{1,3}(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();}
+function explicitPsCandidates(psRaw,within){const k=psMatchKey(psRaw);if(!k)return [];
  const possible=Object.keys(folders).filter(id=>isPS(folders[id])&&inside(id,within));
+ // Avval aniq nomni qidiramiz. Excelda Xujaqul, papkada Xo‘jaqul
+ // bo'lsa faqat shu ma'lum variantni va kuchlanishni moslaymiz.
  let matches=possible.filter(id=>matchesName(folders[id].name,psRaw));
  if(matches.length)return matches;
- // Excelda 35/10 bo'lmasligi mumkin; qisqa nom to'liq PS ichida noyob bo'lsagina qabul qilinadi.
- matches=possible.filter(id=>{let a=norm(folders[id].name).replace(/(?:^|\s)\d{2,3}\s+\d{1,3}(?:\s|$)/g,' ').trim();return a&&a===k;});
- return matches;
+ matches=possible.filter(id=>psMatchKey(folders[id].name)===k);
+ if(matches.length)return matches;
+ // Kuchlanish bir tomonda yozilmagan bo'lsa, PS nomining asosi bilan
+ // solishtiramiz; ikkala tomonda kuchlanish bo'lsa, aynan mos kelishi shart.
+ const rawV=psVoltage(psRaw),core=psCore(psRaw);
+ return possible.filter(id=>{
+  const name=folders[id].name||'',candidateV=psVoltage(name);
+  return !!core&&psCore(name)===core&&(!rawV||!candidateV||rawV===candidateV);
+ });
 }
 // Ayrim hududiy Excel jadvallarida NS/PS ustuni faqat kuchlanishni (35/10) bildiradi.
 // Kuchlanish PS identifikatori emas; bunday qator faqat PS papkasi oldindan tanlanganda qabul qilinadi.
@@ -191,7 +204,7 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
     <label>4. Fider<select id="tpbi-feeder"><option value="">Barcha fiderlar</option></select></label>
     <label>5. Excel (.xlsx / .csv)<input type="file" id="tpbi-file" accept=".xlsx,.csv"></label>
    </div>
-   <p class="tpbi-note">Excel namunasi majburiy emas. TETK/ShET — tuman/shahar, HF — viloyat. Ustunlarni tekshiring: TETKni «Viloyat/HF»ga emas, «TET/ShET»ga moslang. Aniq PS/fider tanlansa, TP raqami va GPS yetadi.</p>
+   <p class="tpbi-note">Excel namunasi majburiy emas. ЭСП / TETK — tuman/shahar, HF — viloyat. «Подстанция», «Широта», «Долгота» taniladi. Ustunlarni tekshiring: TETKni «Viloyat/HF»ga emas, «TET/ShET»ga moslang. Aniq PS/fider tanlansa, TP raqami va GPS yetadi.</p>
    <details id="tpbi-column-box" class="tpbi-column-box" hidden open><summary>Excel ustunlarini moslashtirish</summary><div id="tpbi-column-mapping" class="tpbi-mapping"></div></details>
    <div class="tpbi-actions"><button type="button" id="tpbi-preview" class="tpbi-main">Tekshirish</button><button type="button" id="tpbi-save" disabled>Importni tasdiqlash</button><button type="button" id="tpbi-export">Natijani CSV olish</button></div>
    <p id="tpbi-status" role="status" aria-live="polite"></p>
@@ -244,13 +257,32 @@ function fillDistricts(){
   .sort((a,b)=>path(a).localeCompare(path(b),'uz')).forEach(id=>putOption(sel,id,folders[id].name||id));
  restore(sel,chosen);fillPSs();
 }
+// PS ro'yxatida allaqachon tanlangan HF/TET yo'lini takrorlamaymiz.
+// Ichma-ich PSlar ota-PSdan keyin "↳" bilan ko'rsatiladi.
+// Option.value esa doim haqiqiy folder ID: import va Firebase yo'llari o'zgarmaydi.
 function fillPSs(){
  const sel=qs('tpbi-ps'),district=qs('tpbi-district'),reg=qs('tpbi-region');if(!sel||!reg)return;
  const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha PSlar');
  const scope=(district&&district.value)||reg.value;
- if(scope&&folders[scope])Object.keys(folders).filter(id=>inside(id,scope)&&isPS(folders[id]))
-  .sort((a,b)=>path(a).localeCompare(path(b),'uz'))
-  .forEach(id=>putOption(sel,id,path(id)));
+ if(scope&&folders[scope]){
+  const ids=Object.keys(folders).filter(id=>id!==scope&&inside(id,scope)&&isPS(folders[id]))
+   .sort((a,b)=>path(a).localeCompare(path(b),'uz'));
+  const counts=new Map();
+  ids.forEach(id=>{const key=norm(folders[id].name);counts.set(key,(counts.get(key)||0)+1);});
+  ids.forEach(id=>{
+   const parentPs=ancestors(id).slice(1).filter(a=>a!==scope&&inside(a,scope)&&isPS(folders[a]));
+   const name=String(folders[id].name||id).trim();
+   let label='↳ '.repeat(Math.min(parentPs.length,4))+name;
+   // Bir xil nomdagi PSlar bo'lsa, faqat o'shanda ota papkani ko'rsatamiz.
+   if((counts.get(norm(name))||0)>1){
+    const parentId=parentPs[0]||ancestors(id).slice(1).find(a=>a!==scope&&inside(a,scope)&&isDistrict(folders[a]));
+    if(parentId)label+=' ('+folders[parentId].name+' ichida)';
+   }
+   putOption(sel,id,label);
+   // To'liq yo'lni faqat sichqoncha bilan ustiga borganda tekshirish uchun qoldiramiz.
+   sel.lastElementChild.title=path(id);
+  });
+ }
  restore(sel,chosen);fillFeeders();
 }
 function feederFolderIds(psId){return Object.keys(folders).filter(id=>id!==psId&&inside(id,psId)&&!isPS(folders[id])&&
@@ -514,5 +546,5 @@ async function refresh(){if(!isAdmin())return;ensureProfileTab();try{await loadL
 document.addEventListener('hetk-profile-opened',()=>{ensureProfileTab();if(isAdmin())refresh();});
 document.addEventListener('hetk-auth-user-updated',ensureProfileTab);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureProfileTab);else ensureProfileTab();
-window.HETKTPBulkImport={base,norm,typeAndNumber,findHeader,parseGPS,loadRows,findFeeder,findDistrictFromName,pickZones,districtChiefs,selectedScope,feederFolderIds,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
+window.HETKTPBulkImport={base,norm,typeAndNumber,findHeader,parseGPS,loadRows,explicitPsCandidates,findFeeder,findDistrictFromName,pickZones,districtChiefs,selectedScope,feederFolderIds,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
 })();
