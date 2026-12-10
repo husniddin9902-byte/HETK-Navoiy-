@@ -2808,7 +2808,7 @@ function hetkAddBusinessDays(timestamp,days){
 }
 
 function hetkStatusText(value){
-    const labels={excellent:"A'lo",good:'Yaxshi',satisfactory:'Qoniqarli',emergency:'Avariya'};
+    const labels={excellent:"A'lo",good:'Yaxshi',satisfactory:'Qoniqarli',emergency:'Avariya',unknown:"Maʼlumot kiritilmagan"};
     return labels[value] || value || '—';
 }
 
@@ -3297,6 +3297,8 @@ function hetkGetTPWorkZoneNames(tp){
     const ids=hetkGetTPWorkZoneIds(tp);
     if(ids.length) return ids.map(id => hetkWorkZoneName(id,tp));
     if(tp && tp.responsiblePerson) return [tp.responsiblePerson]; // eski ma'lumotlar uchun fallback
+    // v89: Excel orqali kiritilgan, hali U/J aniqlanmagan TP ochiq belgilansin.
+    if(tp && tp.workZoneAssignmentStatus==='unassigned') return ['Ustalik joyi kiritilmagan'];
     return [];
 }
 
@@ -3734,6 +3736,7 @@ console.error(mainResult);
             address: inputElementAddress.value,
  
 power:
+inputPowerSelect.value === "" ? null :
 inputPowerSelect.value === "other"
 ? Number(inputCustomPower.value)
 : Number(inputPowerSelect.value),
@@ -4877,7 +4880,7 @@ if (standardPowers.includes(Number(tp.power))) {
     customPowerBox.style.display = "block";
     inputCustomPower.value = tp.power;
 } else {
-    inputPowerSelect.value = "250";
+    inputPowerSelect.value = tp.importSource === "excel" ? "" : "250";
     customPowerBox.style.display = "none";
     inputCustomPower.value = "";
 }
@@ -4895,7 +4898,7 @@ selectedMahallas = JSON.parse(
       
 // Texnik holatini yuklash
 const status =
-    tp.status || "excellent";
+    tp.status || (tp.importSource === "excel" ? "unknown" : "excellent");
 
 document.querySelector(
     'input[name="input-status"][value="' + status + '"]'
