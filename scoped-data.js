@@ -152,6 +152,32 @@
     newZones.forEach(function(zoneId){updates['TPsByWorkZone/'+zoneId+'/'+id]=value;});
     await db().ref().update(updates);tpCache[id]=value;tpCacheReady=true;tpCacheAt=Date.now();document.dispatchEvent(new CustomEvent('hetk-scoped-data-changed',{detail:{type:'tps',id:id}}));
   }
+  // v89: Bosh admin Excel importi uchun 50 tagacha TPni bitta atomik Firebase update bilan saqlash.
+  // Har bir TP uchun odatdagi indekslar (fider, ajdod papkalar va U/J) birgalikda yoziladi.
+  async function saveTPsBatch(entries){
+    if(!Array.isArray(entries)||!entries.length)return;
+    if(entries.length>50)throw new Error('Bitta paketda eng ko‘pi 50 ta TP');
+    const account=me();
+    if(!account||account.role!=='super_admin')throw new Error('Import faqat Bosh admin uchun');
+    const folders=await readFolders(),updates={};
+    for(const item of entries){
+      const id=item&&item.id,value=item&&item.value,before=item&&item.before;
+      if(!id||!value||!tpFolderIds(value).length)throw new Error('TP yoki fider ID noto‘g‘ri');
+      updates['TPs/'+id]=value;
+      tpFolderIds(before).forEach(folderId=>{if(!tpFolderIds(value).includes(folderId))updates['TPsByFolder/'+folderId+'/'+id]=null;});
+      tpFolderIds(value).forEach(folderId=>{updates['TPsByFolder/'+folderId+'/'+id]=value;});
+      const oldAncestors=ancestorFolderIds(before,folders),newAncestors=ancestorFolderIds(value,folders);
+      oldAncestors.forEach(folderId=>{if(!newAncestors.includes(folderId))updates['TPsByAncestor/'+folderId+'/'+id]=null;});
+      newAncestors.forEach(folderId=>{updates['TPsByAncestor/'+folderId+'/'+id]=value;});
+      const oldZones=tpWorkZoneIds(before),newZones=tpWorkZoneIds(value);
+      oldZones.forEach(zoneId=>{if(!newZones.includes(zoneId))updates['TPsByWorkZone/'+zoneId+'/'+id]=null;});
+      newZones.forEach(zoneId=>{updates['TPsByWorkZone/'+zoneId+'/'+id]=value;});
+    }
+    await db().ref().update(updates);
+    entries.forEach(item=>{tpCache[item.id]=item.value;});
+    tpCacheReady=true;tpCacheAt=Date.now();
+    document.dispatchEvent(new CustomEvent('hetk-scoped-data-changed',{detail:{type:'tps',bulk:true,count:entries.length}}));
+  }
   async function removeTP(id,before,additionalUpdates){
     const folders=await readFolders(),updates=Object.assign({},additionalUpdates||{});updates['TPs/'+id]=null;tpFolderIds(before).forEach(function(folderId){updates['TPsByFolder/'+folderId+'/'+id]=null;});
     ancestorFolderIds(before,folders).forEach(function(folderId){updates['TPsByAncestor/'+folderId+'/'+id]=null;});
@@ -293,5 +319,5 @@
   document.addEventListener('hetk-auth-cleared',clear);
   document.addEventListener('hetk-auth-ready',clear);
   document.addEventListener('hetk-auth-user-updated',clear);
-  window.HETKData={INDEX_VERSION,readTPs,readTP,readUsers,saveTP,removeTP,syncUserAccess,syncUserField,syncDelegation,migrate,clear,refreshAll,auditLargeWorkZones,isGlobal:function(){const account=me();return !!(account&&(account.rootAccess||account.role==='super_admin'));}};
+  window.HETKData={INDEX_VERSION,readTPs,readTP,readUsers,saveTP,saveTPsBatch,removeTP,syncUserAccess,syncUserField,syncDelegation,migrate,clear,refreshAll,auditLargeWorkZones,isGlobal:function(){const account=me();return !!(account&&(account.rootAccess||account.role==='super_admin'));}};
 })();
