@@ -1,11 +1,11 @@
-/* HETK Navoiy v93 — Bosh admin TP/KTP/GKTP ommaviy importi.
+/* HETK Navoiy v94 — Bosh admin TP/KTP/GKTP ommaviy importi.
    Mavjud TPs/TPsBy... indekslari HETKData.saveTP orqali yangilanadi.
    Faqat mavjud PS/fiderlarga biriktiradi; noto'g'ri moslikda import qilmaydi. */
 (function(){
 'use strict';
 const MAX_ROWS=15000, CHUNK_SIZE=50;
 const CHIEF_ROLES=new Set(['district_chief_engineer','chief_engineer','regional_chief_engineer']);
-let folders={}, zones={}, users={}, existingTPs={}, preview=[], columns=[], imported=false;
+let folders={}, zones={}, users={}, existingTPs={}, preview=[], repairPreview=[], columns=[], imported=false;
 let currentState='idle';
 let startedAt=0,lastActivityAt=0,progressTimer=null,progressLabel='',progressCurrent=0,progressTotal=0;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -164,16 +164,32 @@ function findFeeder(psId,raw){const wanted=feederKey(raw);if(!wanted)return [];
  hits=possible.filter(id=>cut(folders[id].name)===cut(raw)&&cut(raw));return hits;
 }
 function zoneCandidates(folderId){return Object.keys(zones).filter(id=>Object.keys((zones[id]&&zones[id].folders)||{}).some(root=>(zones[id].folders[root]===true||zones[id].folders[root]===1)&&inside(folderId,root)));}
+// v94: U/J to'g'ridan-to'g'ri fiderga yoki uning ota papkasiga biriktirilgan bo'lishi mumkin.
+// Eng yaqin biriktirish ustuvor. Masalan, fiderning o'zida 1 ta U/J bo'lsa, PSga
+// yoki TETga biriktirilgan boshqa U/J borligi uni bekor qilmaydi.
+// Eng yaqin darajada 2+ U/J bo'lsa, bitta TPni ulardan biriga TAXMINAN bermaymiz.
+function inheritedZones(feederId){
+ const lineage=ancestors(feederId),matches=[];
+ for(const [id,zone] of Object.entries(zones)){
+  const roots=zone&&zone.folders||{};let distance=Infinity;
+  for(const root of Object.keys(roots)){
+   if(roots[root]===true||roots[root]===1){const index=lineage.indexOf(root);if(index>=0&&index<distance)distance=index;}
+  }
+  if(Number.isFinite(distance))matches.push({id,distance});
+ }
+ if(!matches.length)return {ids:[],reason:'Ustalik joyi kiritilmagan'};
+ const minimum=Math.min(...matches.map(item=>item.distance));
+ const best=matches.filter(item=>item.distance===minimum).map(item=>item.id);
+ if(best.length!==1)return {ids:[],reason:`Fiderga ${best.length} ta U/J mos keldi — bosh muhandis biriktirsin`};
+ return {ids:best,reason:''};
+}
 function pickZones(feederId,row,fieldZone){const candidates=zoneCandidates(feederId);let selection=[];
  if(fieldZone!==undefined&&String(row[fieldZone]||'').trim()){
   const names=String(row[fieldZone]).split(/[;,|]/).map(x=>x.trim()).filter(Boolean);
   for(const name of names){const hits=candidates.filter(id=>matchesName((zones[id]||{}).name,name));if(hits.length!==1)return {ids:[],reason:'Excel U/J mos kelmadi: '+name};selection.push(hits[0]);}
   return {ids:[...new Set(selection)],reason:''};
  }
- // Faqat fiderning O'ZIGA aynan bitta U/J biriktirilgan bo'lsa aniq deb hisoblaymiz.
- const exact=candidates.filter(id=>!!zones[id].folders&&(zones[id].folders[feederId]===true||zones[id].folders[feederId]===1));
- if(exact.length===1&&candidates.length===1)return {ids:exact,reason:''};
- return {ids:[],reason:'Ustalik joyi kiritilmagan'};
+ return inheritedZones(feederId);
 }
 function existingKey(tp){const num=typeAndNumber(tp.name||tp.number||'');const folderId=tp.primaryFolderId||tp.folderId;
  return {folderId,number:num.num,type:num.type,raw:base(tp.name||tp.number||'')};}
@@ -211,7 +227,13 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
    <div id="tpbi-progress" class="tpbi-progress" hidden role="status" aria-live="polite"><div id="tpbi-progress-text"></div><div class="tpbi-progress-track"><div id="tpbi-progress-bar"></div></div></div>
    <div id="tpbi-summary" class="tpbi-summary"></div>
    <div class="tpbi-table-scroll"><table><thead><tr><th>Qator</th><th>TP / KTP / GKTP</th><th>Topilgan yo‘l</th><th>U/J</th><th>Natija</th></tr></thead><tbody id="tpbi-rows"></tbody></table></div>
-   <p class="tpbi-note">U/J aniqlanmasa obyekt fiderda saqlanadi va «Ustalik joyi kiritilmagan» belgilanadi. Tegishli bosh muhandisga bildirishnoma yuboriladi. Mos kelmagan PS/fiderlar bazaga yozilmaydi.</p></div>`;
+   <p class="tpbi-note">Fiderga aniq bir U/J biriktirilgan bo‘lsa, Excelda U/J ustunisiz ham avtomatik olinadi. Bir xil darajada bir nechta U/J bo‘lsa, bosh muhandis aniqlashtiradi. Mos kelmagan PS/fiderlar bazaga yozilmaydi.</p>
+   <details id="tpbi-repair-box" class="tpbi-column-box"><summary>Oldin import qilingan, U/Jsi bo‘sh TP lar</summary>
+   <p class="tpbi-note">Faqat Excel orqali avval kiritilgan va hozircha U/J belgilanmagan TP lar tekshiriladi. Mavjud boshqa maydonlar o‘zgartirilmaydi.</p>
+   <div class="tpbi-actions"><button type="button" id="tpbi-repair-preview">U/Jni qayta tekshirish</button><button type="button" id="tpbi-repair-apply" disabled>Aniq topilgan U/Jlarni biriktirish</button></div>
+   <p id="tpbi-repair-status" role="status" aria-live="polite"></p>
+   <div class="tpbi-table-scroll"><table><thead><tr><th>TP / KTP / GKTP</th><th>Fider</th><th>U/J natijasi</th></tr></thead><tbody id="tpbi-repair-rows"></tbody></table></div>
+   </details></div>`;
   main.appendChild(section);
   qs('tpbi-region').addEventListener('change',()=>{fillDistricts();resetPreview();});
   qs('tpbi-district').addEventListener('change',()=>{fillPSs();resetPreview();});
@@ -221,6 +243,8 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
   qs('tpbi-preview').addEventListener('click',makePreview);
   qs('tpbi-save').addEventListener('click',saveAll);
   qs('tpbi-export').addEventListener('click',downloadReport);
+  qs('tpbi-repair-preview').addEventListener('click',previewExistingUnassigned);
+  qs('tpbi-repair-apply').addEventListener('click',applyExistingUnassigned);
  }
  btn.hidden=false;
 }
@@ -248,7 +272,7 @@ function setSelectionDisabled(flag){
  ['tpbi-region','tpbi-district','tpbi-ps','tpbi-feeder','tpbi-file'].forEach(id=>{const el=qs(id);if(el)el.disabled=flag;});
  if(!flag){const feeder=qs('tpbi-feeder');if(feeder)feeder.disabled=!qs('tpbi-ps').value;}
 }
-function resetPreview(){if(currentState==='saving'||currentState==='loading')return;preview=[];currentState='idle';const status=qs('tpbi-status');if(status)status.textContent='Hudud yoki fayl o‘zgardi. Yangi tekshiruvni boshlang.';render();}
+function resetPreview(){if(currentState==='saving'||currentState==='loading')return;preview=[];resetRepair();currentState='idle';const status=qs('tpbi-status');if(status)status.textContent='Hudud yoki fayl o‘zgardi. Yangi tekshiruvni boshlang.';render();}
 function fillDistricts(){
  const reg=qs('tpbi-region'),sel=qs('tpbi-district');if(!reg||!sel)return;
  const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha tuman/shaharlar');
@@ -452,7 +476,7 @@ async function makePreview(){
    seen.add(key);
    const zone=pickZones(feeder,row,fields.zone);result.zoneIds=zone.ids;
    if(zone.ids.length){result.status='ready';result.message='Importga tayyor';result.workZoneLabel=zone.ids.map(z=>zones[z].name||z).join(', ');}
-   else{result.status='unassigned';result.message='Ustalik joyi kiritilmagan';result.workZoneLabel='Ustalik joyi kiritilmagan';}
+   else{result.status='unassigned';result.message=zone.reason||'Ustalik joyi kiritilmagan';result.workZoneLabel='Ustalik joyi kiritilmagan';}
    if((idx+1)%75===0||idx===rows.length-1){updateProgress('Excel qatorlari tekshirilmoqda',idx+1,rows.length);render();await tick();}
   }
   imported=false;currentState='ready';
@@ -539,6 +563,70 @@ async function saveAll(){
  currentState='complete';imported=true;render();qs('tpbi-preview').disabled=false;finishProgress();setSelectionDisabled(false);
  qs('tpbi-status').textContent=`Import natijasi: ${done} ta saqlandi, ${failed} ta xato. Bosh muhandislarga ${noticeInfo.sent} ta xabarnoma yozildi.${noticeInfo.unrouted.length?' Bosh muhandis topilmagan hududlar: '+noticeInfo.unrouted.join('; ')+'.':''}${noticeError?' Bildirishnoma xatosi: '+noticeError:''}`;
 }
+// v94: oldin import qilingan (U/Jsi bo'sh) TP larni admin tasdig'i bilan tuzatish.
+function tpHasWorkZone(tp){return !!(tp.primaryWorkZoneId||tp.workZoneId||Object.values(tp.workZones||{}).some(v=>v===true||v===1));}
+function isUnassignedImport(tp){return !!(tp&&tp.importSource==='excel'&&!tpHasWorkZone(tp));}
+function tpPrimaryFolder(tp){return tp.primaryFolderId||tp.folderId||Object.keys(tp.folders||{}).find(k=>tp.folders[k]===true||tp.folders[k]===1)||'';}
+function resetRepair(){repairPreview=[];const btn=qs('tpbi-repair-apply'),st=qs('tpbi-repair-status'),body=qs('tpbi-repair-rows');if(btn)btn.disabled=true;if(st)st.textContent='';if(body)body.replaceChildren();}
+function renderRepair(){
+ const body=qs('tpbi-repair-rows'),apply=qs('tpbi-repair-apply');if(!body)return;
+ body.innerHTML=repairPreview.slice(0,300).map(r=>`<tr><td>${escape(r.name)}</td><td>${escape(r.path)}</td><td class="tpbi-${r.zoneId?'ready':'unassigned'}">${escape(r.reason)}</td></tr>`).join('');
+ if(repairPreview.length>300)body.insertAdjacentHTML('beforeend',`<tr><td colspan="3">Yana ${repairPreview.length-300} ta obyekt.</td></tr>`);
+ if(apply)apply.disabled=!repairPreview.some(r=>r.zoneId)||currentState==='loading'||currentState==='saving';
+}
+async function previewExistingUnassigned(){
+ if(!isAdmin()||currentState==='loading'||currentState==='saving')return;
+ const st=qs('tpbi-repair-status'),btn=qs('tpbi-repair-preview');if(!st)return;
+ btn.disabled=true;resetRepair();st.textContent='Fiderdagi U/Jlar tekshirilmoqda...';
+ try{
+  await loadLookup();const scope=selectedScope();repairPreview=[];
+  for(const [id,tp] of Object.entries(existingTPs)){
+   if(!isUnassignedImport(tp))continue;
+   const feederId=tpPrimaryFolder(tp);if(!folders[feederId]||isPS(folders[feederId]))continue;
+   if(!inside(feederId,scope.feeder||scope.ps||scope.district||scope.region))continue;
+   const zone=pickZones(feederId,[],undefined),zoneId=zone.ids.length===1?zone.ids[0]:'';
+   repairPreview.push({id,name:tp.name||id,path:path(feederId),feederId,zoneId,
+    reason:zoneId?(zones[zoneId].name||zoneId):zone.reason||'U/J aniqlanmadi'});
+  }
+  const automatic=repairPreview.filter(r=>r.zoneId).length;
+  st.textContent=`Hududdagi U/Jsi bo‘sh Excel importlari: ${repairPreview.length} ta. Aniq bitta U/J topildi: ${automatic} ta. Noaniq: ${repairPreview.length-automatic} ta. Saqlash faqat tasdiqlashdan keyin.`;
+  renderRepair();
+ }catch(e){resetRepair();st.textContent='Tekshirish xatosi: '+(e.message||e);}
+ finally{btn.disabled=false;}
+}
+async function applyExistingUnassigned(){
+ if(!isAdmin()||currentState==='saving'||currentState==='loading')return;
+ const targets=repairPreview.filter(r=>r.zoneId),st=qs('tpbi-repair-status');if(!targets.length)return;
+ if(!window.confirm(`${targets.length} ta avval import qilingan TPga aniq topilgan U/Jni biriktirasizmi? Qolgan maydonlar saqlanadi.`))return;
+ const button=qs('tpbi-repair-apply');button.disabled=true;currentState='saving';setSelectionDisabled(true);
+ let saved=0,skipped=0;try{
+  const db=firebase.database();const values=await Promise.all([
+   readWithTimeout(db.ref('TPs').once('value'),'TPs'),
+   readWithTimeout(db.ref('WorkZones').once('value'),'WorkZones'),
+   readWithTimeout(db.ref('Folders').once('value'),'Folders')]);
+  existingTPs=values[0].val()||{};zones=values[1].val()||{};folders=values[2].val()||{};
+  const selected=selectedScope(),entries=[];
+  for(const r of targets){
+   const before=existingTPs[r.id],folderId=tpPrimaryFolder(before||{});
+   if(!isUnassignedImport(before)||folderId!==r.feederId||!inside(folderId,selected.feeder||selected.ps||selected.district||selected.region)){skipped++;continue;}
+   const zone=pickZones(folderId,[],undefined);
+   if(zone.ids.length!==1||zone.ids[0]!==r.zoneId){skipped++;continue;}
+   const id=zone.ids[0],name=(zones[id]||{}).name||id,now=Date.now(),actor=currentUser();
+   const value={...before,workZones:{[id]:true},primaryWorkZoneId:id,workZoneId:id,
+    workZoneName:name,workZoneNames:{[id]:name},workZoneAssignmentStatus:'assigned',
+    updatedAt:now,updatedBy:actor.fullName||'Bosh admin'};
+   entries.push({id:r.id,before,value});
+  }
+  if(typeof window.HETKData?.saveTPsBatch!=='function')throw Error('TP indekslarini xavfsiz yangilash funksiyasi mavjud emas.');
+  for(let i=0;i<entries.length;i+=CHUNK_SIZE){const pack=entries.slice(i,i+CHUNK_SIZE);
+   await window.HETKData.saveTPsBatch(pack);saved+=pack.length;
+   st.textContent=`U/J biriktirilmoqda: ${saved}/${entries.length}`;
+  }
+  st.textContent=`Tayyor: ${saved} ta TPga U/J biriktirildi. ${skipped} ta obyekt o‘zgartirilmadi. Oldingi bildirishnomalar avtomatik o‘chirilmaydi.`;
+  resetRepair();st.textContent=`Tayyor: ${saved} ta TPga U/J biriktirildi. ${skipped} ta obyekt o‘zgartirilmadi. Oldingi bildirishnomalar avtomatik o‘chirilmaydi.`;
+ }catch(e){st.textContent=`Tuzatish vaqtida ${saved} ta saqlandi. Xato: ${e.message||e}. Qayta tekshiring.`;}
+ finally{currentState='ready';setSelectionDisabled(false);button.disabled=true;}
+}
 function downloadReport(){if(!preview.length)return;const lines=[['Qator','TP nomi','Papka','U/J','Holat','Natija'],...preview.map(r=>[r.line,r.name,r.path,r.workZoneLabel,r.status,r.message])];
  const csv='\uFEFF'+lines.map(row=>row.map(value=>{const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"';}).join(';')).join('\r\n');
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='HETK-TP-import-natija.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
@@ -546,5 +634,5 @@ async function refresh(){if(!isAdmin())return;ensureProfileTab();try{await loadL
 document.addEventListener('hetk-profile-opened',()=>{ensureProfileTab();if(isAdmin())refresh();});
 document.addEventListener('hetk-auth-user-updated',ensureProfileTab);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureProfileTab);else ensureProfileTab();
-window.HETKTPBulkImport={base,norm,typeAndNumber,findHeader,parseGPS,loadRows,explicitPsCandidates,findFeeder,findDistrictFromName,pickZones,districtChiefs,selectedScope,feederFolderIds,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
+window.HETKTPBulkImport={base,norm,inheritedZones,typeAndNumber,findHeader,parseGPS,loadRows,explicitPsCandidates,findFeeder,findDistrictFromName,pickZones,districtChiefs,selectedScope,feederFolderIds,debugSetData:(f,z,u,tp)=>{folders=f;zones=z;users=u;existingTPs=tp;}};
 })();
