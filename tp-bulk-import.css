@@ -36,3 +36,18 @@
 @keyframes tpbi-progress-slide{0%{transform:translateX(-100%) scaleX(.35)}50%{transform:translateX(0) scaleX(.65)}100%{transform:translateX(100%) scaleX(.35)}}
 @media(max-width:650px){.tpbi-controls{grid-template-columns:1fr 1fr}.tpbi-mapping{grid-template-columns:1fr 1fr}}
 @media(max-width:430px){.tpbi-controls,.tpbi-mapping{grid-template-columns:1fr}}
+
+/* v95: import yakunida alohida va tushunarli statistika */
+.tpbi-final{margin:20px 0 4px;padding:16px;border:1px solid rgba(89,145,185,.50);border-radius:13px;background:rgba(15,106,160,.065)}
+.tpbi-final[hidden]{display:none!important}
+.tpbi-final h3{font-size:17px;font-weight:750;margin:0 0 12px;color:inherit}
+.tpbi-final-grid{display:grid;grid-template-columns:repeat(4,minmax(125px,1fr));gap:10px}
+.tpbi-final-item{padding:13px 10px;border:1px solid rgba(115,155,185,.35);border-radius:10px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;gap:7px}
+.tpbi-final-item strong{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tpbi-final-item span{font-size:12px;line-height:1.4;font-weight:650}
+.tpbi-final-saved strong{color:#239d6c}
+.tpbi-final-errors strong{color:#c14d43}
+.tpbi-final-duplicates strong{color:#c28a23}
+.tpbi-final-pending strong{color:#427ca3}
+.tpbi-final-note{font-size:12px;line-height:1.6;opacity:.84;margin:12px 0 0}
+@media(max-width:650px){.tpbi-final-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
