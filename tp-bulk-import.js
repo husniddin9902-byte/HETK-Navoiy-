@@ -1,4 +1,4 @@
-/* HETK Navoiy v94 — Bosh admin TP/KTP/GKTP ommaviy importi.
+/* HETK Navoiy v95 — Bosh admin TP/KTP/GKTP ommaviy importi.
    Mavjud TPs/TPsBy... indekslari HETKData.saveTP orqali yangilanadi.
    Faqat mavjud PS/fiderlarga biriktiradi; noto'g'ri moslikda import qilmaydi. */
 (function(){
@@ -6,6 +6,7 @@
 const MAX_ROWS=15000, CHUNK_SIZE=50;
 const CHIEF_ROLES=new Set(['district_chief_engineer','chief_engineer','regional_chief_engineer']);
 let folders={}, zones={}, users={}, existingTPs={}, preview=[], repairPreview=[], columns=[], imported=false;
+let reportHeaders=[];
 let currentState='idle';
 let startedAt=0,lastActivityAt=0,progressTimer=null,progressLabel='',progressCurrent=0,progressTotal=0;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -222,7 +223,7 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
    </div>
    <p class="tpbi-note">Excel namunasi majburiy emas. ЭСП / TETK — tuman/shahar, HF — viloyat. «Подстанция», «Широта», «Долгота» taniladi. Ustunlarni tekshiring: TETKni «Viloyat/HF»ga emas, «TET/ShET»ga moslang. Aniq PS/fider tanlansa, TP raqami va GPS yetadi.</p>
    <details id="tpbi-column-box" class="tpbi-column-box" hidden open><summary>Excel ustunlarini moslashtirish</summary><div id="tpbi-column-mapping" class="tpbi-mapping"></div></details>
-   <div class="tpbi-actions"><button type="button" id="tpbi-preview" class="tpbi-main">Tekshirish</button><button type="button" id="tpbi-save" disabled>Importni tasdiqlash</button><button type="button" id="tpbi-export">Natijani CSV olish</button></div>
+   <div class="tpbi-actions"><button type="button" id="tpbi-preview" class="tpbi-main">Tekshirish</button><button type="button" id="tpbi-save" disabled>Importni tasdiqlash</button><button type="button" id="tpbi-export" disabled>Saqlanmagan va takrorlarni Excelga olish</button></div>
    <p id="tpbi-status" role="status" aria-live="polite"></p>
    <div id="tpbi-progress" class="tpbi-progress" hidden role="status" aria-live="polite"><div id="tpbi-progress-text"></div><div class="tpbi-progress-track"><div id="tpbi-progress-bar"></div></div></div>
    <div id="tpbi-summary" class="tpbi-summary"></div>
@@ -233,7 +234,8 @@ function ensureProfileTab(){const nav=document.querySelector('.hetk-profile-tabs
    <div class="tpbi-actions"><button type="button" id="tpbi-repair-preview">U/Jni qayta tekshirish</button><button type="button" id="tpbi-repair-apply" disabled>Aniq topilgan U/Jlarni biriktirish</button></div>
    <p id="tpbi-repair-status" role="status" aria-live="polite"></p>
    <div class="tpbi-table-scroll"><table><thead><tr><th>TP / KTP / GKTP</th><th>Fider</th><th>U/J natijasi</th></tr></thead><tbody id="tpbi-repair-rows"></tbody></table></div>
-   </details></div>`;
+   </details>
+   <section id="tpbi-final" class="tpbi-final" hidden aria-live="polite" aria-label="Importning yakuniy statistikasi"></section></div>`;
   main.appendChild(section);
   qs('tpbi-region').addEventListener('change',()=>{fillDistricts();resetPreview();});
   qs('tpbi-district').addEventListener('change',()=>{fillPSs();resetPreview();});
@@ -272,7 +274,7 @@ function setSelectionDisabled(flag){
  ['tpbi-region','tpbi-district','tpbi-ps','tpbi-feeder','tpbi-file'].forEach(id=>{const el=qs(id);if(el)el.disabled=flag;});
  if(!flag){const feeder=qs('tpbi-feeder');if(feeder)feeder.disabled=!qs('tpbi-ps').value;}
 }
-function resetPreview(){if(currentState==='saving'||currentState==='loading')return;preview=[];resetRepair();currentState='idle';const status=qs('tpbi-status');if(status)status.textContent='Hudud yoki fayl o‘zgardi. Yangi tekshiruvni boshlang.';render();}
+function resetPreview(){if(currentState==='saving'||currentState==='loading')return;preview=[];reportHeaders=[];resetRepair();currentState='idle';const status=qs('tpbi-status');if(status)status.textContent='Hudud yoki fayl o‘zgardi. Yangi tekshiruvni boshlang.';render();}
 function fillDistricts(){
  const reg=qs('tpbi-region'),sel=qs('tpbi-district');if(!reg||!sel)return;
  const chosen=sel.value;sel.replaceChildren();putOption(sel,'','Barcha tuman/shaharlar');
@@ -326,13 +328,34 @@ function selectedScope(){const region=qs('tpbi-region').value,district=qs('tpbi-
  if(feeder&&(!ps||!inside(feeder,ps)||!feederFolderIds(ps).includes(feeder)))throw Error('Fider tanlangan PSga mos emas.');
  return {region,district,ps,feeder};
 }
-function render(){const tbody=qs('tpbi-rows'),stats=qs('tpbi-summary'),save=qs('tpbi-save');if(!tbody)return;
- const counts={ready:0,unassigned:0,duplicate:0,error:0,done:0};preview.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
- stats.textContent=`Jami: ${preview.length} · Yangi: ${counts.ready+counts.unassigned} · U/J kiritilmagan: ${counts.unassigned} · Mavjud: ${counts.duplicate} · Tekshiriladigan: ${counts.error} · Saqlandi: ${counts.done}`;
+function importCounts(){
+ const c={done:0,error:0,duplicate:0,ready:0,unassigned:0};
+ for(const r of preview)if(Object.prototype.hasOwnProperty.call(c,r.status))c[r.status]++;
+ return {...c,pending:c.ready+c.unassigned,total:preview.length};
+}
+// Tasdiqlashdan oldin faqat xato/takrorlar. Saqlashdan keyin ishlanmay qolgan
+// tayyor qatorlar ham saqlanmagan hisobotiga kiradi. Saqlanganlar HECH QACHON kirmaydi.
+function reportableRows(){return preview.filter(r=>r.status==='error'||r.status==='duplicate'||
+ (currentState==='complete'&&(r.status==='ready'||r.status==='unassigned')));}
+function reportStatus(r){if(r.status==='duplicate')return 'Mavjud — takror saqlanmadi';
+ if(r.status==='error')return 'Saqlanmadi — xato';return 'Saqlanmadi — ishlanmagan';}
+function render(){const tbody=qs('tpbi-rows'),stats=qs('tpbi-summary'),save=qs('tpbi-save'),foot=qs('tpbi-final'),exportBtn=qs('tpbi-export');if(!tbody)return;
+ const c=importCounts();
+ if(stats)stats.textContent=`Jami: ${c.total} · Saqlandi: ${c.done} · Topilmadi / xato: ${c.error} · Mavjud (takror saqlanmadi): ${c.duplicate} · Hali saqlanmagan: ${c.pending}`;
  const view=preview.slice(0,300);
  tbody.innerHTML=view.map(r=>`<tr><td>${r.line}</td><td>${escape(r.name||'—')}</td><td>${escape(r.path||'—')}</td><td>${escape(r.workZoneLabel||'—')}</td><td class="tpbi-${escape(r.status)}">${escape(r.message)}</td></tr>`).join('');
- if(preview.length>300)tbody.insertAdjacentHTML('beforeend',`<tr><td colspan="5">Yana ${preview.length-300} ta qator (CSV hisobotda barchasi mavjud).</td></tr>`);
- save.disabled=!preview.some(r=>['ready','unassigned'].includes(r.status))||currentState==='saving'||!isAdmin();}
+ if(preview.length>300)tbody.insertAdjacentHTML('beforeend',`<tr><td colspan="5">Yana ${preview.length-300} ta qator (quyidagi Excel hisobotda faqat saqlanmagan va takrorlar bo‘ladi).</td></tr>`);
+ save.disabled=!c.pending||currentState==='saving'||currentState==='loading'||!isAdmin();
+ if(exportBtn){exportBtn.disabled=!reportableRows().length||currentState==='saving'||currentState==='loading';
+   exportBtn.title=reportableRows().length?'Muvaffaqiyatli saqlangan TP lar bu faylga kirmaydi':'Saqlanmagan yoki takroriy qator yo‘q';}
+ if(foot){foot.hidden=!c.total;foot.innerHTML=c.total?`<h3>${currentState==='complete'?'Import yakuniy natijasi':'Excel tekshiruv natijasi'}</h3>
+  <div class="tpbi-final-grid">
+   <div class="tpbi-final-item tpbi-final-saved"><strong>${c.done}</strong><span>Saqlandi</span></div>
+   <div class="tpbi-final-item tpbi-final-errors"><strong>${c.error}</strong><span>Topilmadi / xato</span></div>
+   <div class="tpbi-final-item tpbi-final-duplicates"><strong>${c.duplicate}</strong><span>Mavjud, qayta saqlanmadi</span></div>
+   <div class="tpbi-final-item tpbi-final-pending"><strong>${c.pending}</strong><span>Hali saqlanmagan</span></div>
+  </div><p class="tpbi-final-note">Jami ${c.total} qator. Excel hisobotiga faqat xato va takrorlar${currentState==='complete'?', shuningdek ishlanmay qolgan qatorlar':''} kiritiladi. Saqlangan ${c.done} ta TP hisobotda bo‘lmaydi.</p>`:'';}
+}
 const COLUMN_LABELS={region:'Viloyat/HF (bo‘lsa)',district:'TET/ShET / TETK',ps:'NS/PS',feeder:'Fider',tp:'TP raqami',lat:'Kenglik (lat)',lng:'Uzunlik (lng)',coords:'Umumiy GPS',zone:'U/J'};
 let mappingHeaders=[],mappingDefaults={},mappingFileName='';
 function columnMappings(headers,defaults){
@@ -371,7 +394,7 @@ async function makePreview(){
    // KTP-5 yozilgan ma’lumot qatorini nomi noma’lum ustunlar o‘rniga sarlavha deb qabul qilmaymiz.
    if(headerSignals>=2&&matched.score>best.score)best={...matched,index:i};
   });
-  const headers=raw[best.index];columnMappings(headers,best.fields);
+  const headers=raw[best.index];reportHeaders=headers.map((value,i)=>String(value||`Ustun ${i+1}`));columnMappings(headers,best.fields);
   const fields=activeMapping(best.fields);
   if(fields.tp===undefined||((fields.lat===undefined||fields.lng===undefined)&&fields.coords===undefined))
    throw Error('TP raqami va GPS ustunlari aniqlanmadi. «Excel ustunlarini moslashtirish» bo‘limidan tanlang.');
@@ -394,7 +417,7 @@ async function makePreview(){
    const {row,line}=rows[idx];const psRaw=fields.ps===undefined?'':String(row[fields.ps]||'').trim();
    const feederRaw=fields.feeder===undefined?'':String(row[fields.feeder]||'').trim();const tpRaw=row[fields.tp];
    const typed=typeAndNumber(tpRaw,headers[fields.tp]),gps=parseGPS(row,fields);
-   const result={line,name:typed.name,path:'',status:'error',message:'',workZoneLabel:'—',folderId:'',districtId:'',zoneIds:[],gps,typed};
+   const result={line,name:typed.name,path:'',status:'error',message:'',workZoneLabel:'—',folderId:'',districtId:'',zoneIds:[],gps,typed,sourceRow:row.slice()};
    preview.push(result);
    const regionRaw=fields.region===undefined?'':String(row[fields.region]||'').trim();
    if(!typed.num){result.message='TP raqami aniqlanmadi';continue;}
@@ -472,7 +495,7 @@ async function makePreview(){
     result.status='duplicate';result.message='Mavjud TP — takror kiritilmaydi';continue;
    }
    const key=feeder+'|'+typed.num+'|'+typed.type;
-   if(seen.has(key)){result.message='Excel ichida takroriy TP';continue;}
+   if(seen.has(key)){result.status='duplicate';result.message='Excel ichida takroriy TP — qayta saqlanmadi';continue;}
    seen.add(key);
    const zone=pickZones(feeder,row,fields.zone);result.zoneIds=zone.ids;
    if(zone.ids.length){result.status='ready';result.message='Importga tayyor';result.workZoneLabel=zone.ids.map(z=>zones[z].name||z).join(', ');}
@@ -627,9 +650,34 @@ async function applyExistingUnassigned(){
  }catch(e){st.textContent=`Tuzatish vaqtida ${saved} ta saqlandi. Xato: ${e.message||e}. Qayta tekshiring.`;}
  finally{currentState='ready';setSelectionDisabled(false);button.disabled=true;}
 }
-function downloadReport(){if(!preview.length)return;const lines=[['Qator','TP nomi','Papka','U/J','Holat','Natija'],...preview.map(r=>[r.line,r.name,r.path,r.workZoneLabel,r.status,r.message])];
- const csv='\uFEFF'+lines.map(row=>row.map(value=>{const v=String(value??'');return '"'+(/^\s*[=+@-]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"';}).join(';')).join('\r\n');
- const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='HETK-TP-import-natija.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+function safeExcelText(value){const s=String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+ return /^[\s]*[=+@-]/.test(s)?"'"+s:s;}
+function excelXml(value){return safeExcelText(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+function colRef(n){let out='';for(let k=n+1;k>0;k=Math.floor((k-1)/26))out=String.fromCharCode(65+(k-1)%26)+out;return out;}
+async function downloadReport(){
+ const bad=reportableRows();if(!bad.length){qs('tpbi-status').textContent='Yuklanmagan yoki takroriy qatorlar yo‘q. Excel hisobotini olish talab qilinmaydi.';return;}
+ const originalHeaders=reportHeaders.length?reportHeaders:[];
+ const headers=['Excel qatori','Import holati','Sabab / xato','Tizimdagi papka',...originalHeaders];
+ const rows=bad.map(r=>[r.line,reportStatus(r),r.message||'',r.path||'',...(r.sourceRow||[])]);
+ if(!window.JSZip){qs('tpbi-status').textContent='Excel faylini tayyorlash uchun JSZip yuklanmagan. Sahifani qayta yangilang.';return;}
+ const btn=qs('tpbi-export');btn.disabled=true;
+ try{
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`);
+  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Saqlanmagan va takror" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`);
+  const all=[headers,...rows],last=colRef(Math.max(0,headers.length-1));
+  const xmlRows=all.map((row,i)=>`<row r="${i+1}">${Array.from({length:headers.length},(_,j)=>`<c r="${colRef(j)}${i+1}" t="inlineStr"><is><t xml:space="preserve">${excelXml(row[j]??'')}</t></is></c>`).join('')}</row>`).join('');
+  const widths=headers.map((h,j)=>`<col min="${j+1}" max="${j+1}" width="${j===2?48:j===3?45:j===1?29:j===0?14:22}" customWidth="1"/>`).join('');
+  zip.file('xl/worksheets/sheet1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${last}${all.length}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${xmlRows}</sheetData><autoFilter ref="A1:${last}${all.length}"/></worksheet>`);
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+  a.download='HETK-TP-import-saqlanmagan-va-takror.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  qs('tpbi-status').textContent=`Excel hisobot tayyor: ${bad.length} ta saqlanmagan yoki takroriy qator. Muvaffaqiyatli saqlanganlar qo‘shilmadi.`;
+ }catch(e){qs('tpbi-status').textContent='Excel hisobotini yaratib bo‘lmadi: '+(e.message||e);}
+ finally{render();}
+}
 async function refresh(){if(!isAdmin())return;ensureProfileTab();try{await loadLookup();}catch(e){qs('tpbi-status').textContent='Papka yuklanmadi: '+(e.message||e);}}
 document.addEventListener('hetk-profile-opened',()=>{ensureProfileTab();if(isAdmin())refresh();});
 document.addEventListener('hetk-auth-user-updated',ensureProfileTab);
