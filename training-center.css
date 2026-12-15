@@ -194,3 +194,27 @@
 .hetk-training-practice-history article small{color:#647d94;font-size:12px}
 .hetk-training-practice-history article strong{font-size:18px;color:#0879dc;white-space:nowrap}
 @media(max-width:650px){.hetk-training-practice-history{padding:12px}.hetk-training-practice-history article{padding:11px;gap:10px}}
+
+/* v96: kitob matnidagi rasmlarni qayta ishlatish; rasmli izoh oynasi o'zgarmaydi. */
+#hetk-training-overlay .hetk-rich-toolbar .hetk-rich-reuse-image{background:#e0f1ff;border-color:#a7d0ef;color:#0969a9;font-weight:750}
+#hetk-training-overlay .hetk-topic-image-reuse{border:1px solid #a9cde6;background:#eaf5ff;border-radius:9px;color:#126eae;padding:9px 12px;font-weight:700;cursor:pointer;margin:6px 0 10px}
+#hetk-training-overlay [data-topic-reuse-inline-image]{border:1px solid #aed2ec;background:#eaf5ff;color:#0a74b7;border-radius:8px;padding:5px 9px;font-weight:700;cursor:pointer}
+#hetk-training-overlay .hetk-book-image-picker{position:fixed;inset:0;z-index:100240;background:rgba(8,25,45,.72);display:grid;place-items:center;padding:16px;box-sizing:border-box}
+#hetk-training-overlay .hetk-book-image-picker-card{width:min(760px,100%);max-height:min(88vh,800px);box-sizing:border-box;display:flex;flex-direction:column;background:#fff;border:1px solid #d0e1ee;border-radius:17px;overflow:hidden;box-shadow:0 25px 80px rgba(0,0,0,.32);color:#193c56}
+#hetk-training-overlay .hetk-book-image-picker-card>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 19px;background:#f0f7fd;border-bottom:1px solid #dbe8f3}
+#hetk-training-overlay .hetk-book-image-picker-card>header strong{display:block;font-size:18px;margin-bottom:4px}
+#hetk-training-overlay .hetk-book-image-picker-card>header small{display:block;font-size:12px;color:#59768b;line-height:1.4}
+#hetk-training-overlay .hetk-book-image-picker-card>header button{border:0;border-radius:9px;background:#e4eef6;font-size:23px;width:36px;height:36px;cursor:pointer;color:#173c55;flex:none}
+#hetk-training-overlay .hetk-book-image-picker-search{display:flex;gap:10px;align-items:center;margin:13px 18px 4px;border:1px solid #cbdce8;border-radius:10px;padding:0 12px;background:#fff}
+#hetk-training-overlay .hetk-book-image-picker-search input{flex:1;border:0;outline:0;min-width:0;height:43px;font-size:14px;color:#1a3a50;background:transparent}
+#hetk-training-overlay .hetk-book-image-picker-grid{padding:15px 18px;overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;min-height:140px}
+#hetk-training-overlay .hetk-book-image-picker-choice{display:flex;flex-direction:column;text-align:left;gap:8px;min-width:0;background:#f9fcff;border:1px solid #d5e5f1;border-radius:12px;padding:8px;cursor:pointer;color:#163d57}
+#hetk-training-overlay .hetk-book-image-picker-choice:hover,#hetk-training-overlay .hetk-book-image-picker-choice:focus-visible{border-color:#1988d6;background:#eaf5ff;outline:2px solid #c3e5fc}
+#hetk-training-overlay .hetk-book-image-picker-choice img{width:100%;height:120px;object-fit:contain;background:#edf3f7;border-radius:8px}
+#hetk-training-overlay .hetk-book-image-picker-choice span{min-width:0;display:block;padding:2px 3px 5px}
+#hetk-training-overlay .hetk-book-image-picker-choice b{display:block;font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hetk-training-overlay .hetk-book-image-picker-choice small{display:block;color:#66829a;line-height:1.45;margin-top:4px;font-size:11px}
+#hetk-training-overlay .hetk-book-image-picker-card>footer{border-top:1px solid #e0eaf2;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#hetk-training-overlay .hetk-book-image-picker-card>footer small{font-size:11px;color:#607b8e}
+#hetk-training-overlay .hetk-book-image-picker-card>footer button{background:#136fb5;border:0;border-radius:8px;padding:9px 16px;color:#fff;cursor:pointer}
+@media(max-width:650px){#hetk-training-overlay .hetk-book-image-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:8px}#hetk-training-overlay .hetk-book-image-picker-choice img{height:96px}#hetk-training-overlay .hetk-book-image-picker-card>header{padding:13px}#hetk-training-overlay .hetk-book-image-picker-card>footer{align-items:flex-start;flex-wrap:wrap}}
