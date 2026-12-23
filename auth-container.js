@@ -170,6 +170,239 @@
     }
   };
 
+
+  // Display groups do not grant management permissions or change folder ownership.
+  const branchServices = {
+    "leadership": "Filial rahbariyati",
+    "special": "Maxsus bo‘lim",
+    "hr": "Xodimlar bilan ishlash bo‘limi",
+    "press": "Matbuot kotibi",
+    "compliance": "Korrupsiyaga qarshi kurashish va komplayens-nazorat bo‘limi",
+    "legal": "Yuridik bo‘lim",
+    "discipline": "Ijro intizomini nazorat qilish guruhi",
+    "appeals": "Murojaatlar bilan ishlash guruhi",
+    "office": "Ish yuritish guruhi",
+    "economics": "Reja-iqtisod bo‘limi",
+    "analysis": "Yig‘ma-axborot tahlil bo‘limi",
+    "facilities": "Xo‘jalik ishlari guruhi",
+    "medical": "Tibbiyot punkti",
+    "finance": "Markaziy buxgalteriya",
+    "supply": "Moddiy ta’minot bo‘limi",
+    "warehouse": "Markaziy ombor",
+    "safety": "Mehnatni muhofaza qilish va xavfsizlik texnikasi xizmati",
+    "it": "Axborot texnologiyalari va aloqa vositalariga xizmat ko‘rsatish bo‘limi",
+    "technical": "Ishlab chiqarish-texnika xizmati",
+    "housing": "Ko‘p qavatli binolarga xizmat ko‘rsatish bo‘limi",
+    "flows": "Elektr energiyasi oqimlari va yo‘qotishlarini hisobga olish va tahlil qilish bo‘limi",
+    "metering": "ASKUE tizimini joriy etish va hisoblagichlar ekspluatatsiyasi bo‘limi",
+    "monitoring": "Elektr energiyasidan foydalanish qoidalari va noqonuniy ulanishlarni monitoring qilish sektori",
+    "transformer": "Transformatorlarni ta’mirlash sexi",
+    "insulation": "O‘ta kuchlanishdan himoya qilish va izolyatsiyani sinash sektori",
+    "relay": "Rele himoyasi, avtomatika va metrologiya sektori",
+    "critical": "O‘ta muhim obyektlar bilan ishlash xizmati",
+    "operations": "Vaziyatlarni monitoring qilish bo‘limi",
+    "callcenter": "Qo‘ng‘iroqlar markazi",
+    "communications": "Dispetcherlik va texnologik boshqaruv vositalari xizmati",
+    "equipment": "Elektr qurilmalariga xizmat ko‘rsatish va ta’mirlash xizmati",
+    "transport": "Avtotransport va mexanizmlar xizmati",
+    "construction": "Qurilish-ta’mirlash uchastkasi",
+    "capital": "Kapital qurilish bo‘limi",
+    "contracts": "Davlat va shartnomaviy xizmatlar ko‘rsatish bo‘limi",
+    "design": "Loyiha-smeta hujjatlarini ishlab chiqish bo‘limi",
+    "concrete": "Temir-beton tayanchlar va travers mahsulotlari ishlab chiqarish sexi",
+    "union": "Kasaba uyushmasi qo‘mitasi"
+};
+  const serviceNames = {...branchServices, district:'TET va ShET',general:'Bo‘limi aniqlanmagan'};
+  const productionServices = new Set([
+    "transformer",
+    "insulation",
+    "relay",
+    "critical",
+    "equipment",
+    "transport",
+    "construction",
+    "concrete"
+]);
+  function serviceGroup(key){
+    return productionServices.has(key)?'production':'management';
+  }
+  function isBranchName(name){
+    return /(?:^|[\s-])(?:hf|ҳф|хф)(?:$|[\s-])|hududiy filial|ҳудудий филиал|viloyat(?:i)?$/iu.test(String(name||'').trim());
+  }
+  const serviceByRole = {
+    "regional_tb_chief": "safety",
+    "regional_tb_operations_engineer": "safety",
+    "regional_tb_engineer": "safety",
+    "regional_fire_safety_engineer": "safety",
+    "regional_hr_head": "hr",
+    "regional_training_specialist": "hr",
+    "regional_hr_engineer": "hr",
+    "regional_special_department_head": "special",
+    "regional_secret_mobilization_engineer": "special",
+    "gardener": "facilities",
+    "cleaner": "facilities",
+    "guard": "facilities",
+    "warehouse_manager": "supply"
+};
+  for(const role of ['regional_director','regional_chief_engineer','regional_energy_flow_deputy','regional_capital_construction_deputy','regional_deputy_chief_engineer']){
+    serviceByRole[role]='leadership';
+  }
+  Object.assign(serviceByRole,{regional_press_secretary:'press',warehouse_manager:'warehouse'});
+  const branchDefaults={driver:'transport',tractor_operator:'transport',pto_engineer:'technical',contract_service_engineer:'contracts',execution_discipline_inspector:'discipline'};
+  const parentTitles = {management:'Boshqarma', production:'Ishlab chiqarish bazasi'};
+  const staffTitles = {
+    "chief_accountant": [
+        "finance",
+        "Bosh hisobchi"
+    ],
+    "deputy_accountant": [
+        "finance",
+        "Bosh hisobchi o‘rinbosari"
+    ],
+    "payroll_accountant": [
+        "finance",
+        "Ish haqi bo‘yicha hisobchi"
+    ],
+    "capital_accountant": [
+        "finance",
+        "Kapital qurilish hisobi bo‘yicha yetakchi hisobchi"
+    ],
+    "asset_accountant": [
+        "finance",
+        "Asosiy vositalar hisob-kitobi bo‘yicha yetakchi hisobchi"
+    ],
+    "materials_accountant": [
+        "finance",
+        "Moddiy boyliklar bo‘yicha hisobchi"
+    ],
+    "facilities_head": [
+        "facilities",
+        "Xo‘jalik bo‘limi mudiri"
+    ],
+    "production_cleaner": [
+        "facilities",
+        "Ishlab chiqarish xonalari farroshi"
+    ],
+    "doorman": [
+        "facilities",
+        "Dorbon"
+    ],
+    "archivist": [
+        "facilities",
+        "Ma’naviyat va ma’rifat ishlari bilan birga arxiv ishini yuritish bo‘yicha arxivchi"
+    ],
+    "nurse": [
+        "medical",
+        "Hamshira"
+    ],
+    "planning_head": [
+        "economics",
+        "Reja-iqtisod bo‘limi boshlig‘i"
+    ],
+    "planning_economist": [
+        "economics",
+        "Reja-iqtisod bo‘limi iqtisodchisi"
+    ],
+    "cost_economist": [
+        "economics",
+        "Smeta xarajatlari va moliyaviy-xo‘jalik faoliyati tahlili bo‘yicha yetakchi iqtisodchi"
+    ],
+    "labor_economist": [
+        "economics",
+        "Mehnatni me’yorlashtirish bo‘yicha yetakchi iqtisodchi"
+    ],
+    "hr_training_engineer": [
+        "hr",
+        "Xodimlarni tayyorlash bo‘yicha muhandis"
+    ],
+    "legal_head": [
+        "legal",
+        "Yuridik bo‘lim boshlig‘i"
+    ],
+    "legal_counsel": [
+        "legal",
+        "Yuriskonsult"
+    ],
+    "special_engineer": [
+        "special",
+        "Maxsus bo‘lim muhandisi"
+    ],
+    "supply_head": [
+        "supply",
+        "Moddiy ta’minot bo‘limi boshlig‘i"
+    ],
+    "supply_economist": [
+        "supply",
+        "Moddiy ta’minot bo‘limi yetakchi iqtisodchisi"
+    ],
+    "supply_engineer": [
+        "supply",
+        "Moddiy ta’minot bo‘limi butlovchi muhandisi"
+    ],
+    "software_engineer": [
+        "it",
+        "Axborot texnologiyalari va aloqa vositalariga xizmat ko‘rsatish bo‘limi muhandis-dasturchisi"
+    ],
+    "cybersecurity_specialist": [
+        "it",
+        "Kiberxavfsizlik bo‘yicha yetakchi mutaxassis"
+    ],
+    "design_economist": [
+        "design",
+        "Loyiha-smeta hujjatlarini ishlab chiqish bo‘limi yetakchi iqtisodchisi"
+    ],
+    "storekeeper": [
+        "district",
+        "Omborchi"
+    ],
+    "compliance_head": [
+        "compliance",
+        "Korrupsiyaga qarshi kurashish va komplayens-nazorat bo‘limi boshlig‘i"
+    ],
+    "compliance_specialist": [
+        "compliance",
+        "Korrupsiyaga qarshi kurashish va komplayens-nazorat bo‘limi bosh mutaxassisi"
+    ],
+    "general_operator": [
+        "general",
+        "Operator"
+    ],
+    "discipline_head": [
+        "discipline",
+        "Ijro intizomini nazorat qilish guruhi boshlig‘i"
+    ],
+    "discipline_engineer": [
+        "discipline",
+        "Ijro intizomini nazorat qilish bo‘yicha muhandis"
+    ],
+    "appeals_head": [
+        "appeals",
+        "Murojaatlar bilan ishlash guruhi boshlig‘i"
+    ],
+    "appeals_inspector": [
+        "appeals",
+        "Murojaatlar bilan ishlash bo‘yicha inspektor"
+    ],
+    "secretary": [
+        "office",
+        "Ish yuritish guruhi kotibasi"
+    ],
+    "bookbinder": [
+        "office",
+        "Hujjatlarni muqovalovchi"
+    ],
+    "clerk": [
+        "office",
+        "Ish yurituvchi"
+    ]
+};
+  const addedStaffRoles=Object.keys(staffTitles);
+  for(const [role,[service,label]] of Object.entries(staffTitles)){
+    ROLE_DEFS[role]={label,level:20,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false};
+    serviceByRole[role]=service;
+  }
+  ROLE_DEFS.super_admin.createRoles.push(...addedStaffRoles);
+
   const DIRECTOR_ROLES=new Set(['director','regional_director','district_director']);
   const CHIEF_ENGINEER_ROLES=new Set(['chief_engineer','regional_chief_engineer','district_chief_engineer']);
   const TERRITORIAL_MANAGER_ROLES=new Set([...DIRECTOR_ROLES,...CHIEF_ENGINEER_ROLES]);
@@ -177,15 +410,15 @@
   const ASKUE_DEPARTMENT_ROLES=new Set(['askue_sales_deputy','energy_flow_control_engineer','askue_group_head','askue_group_engineer','askue_group_operator','askue_group_electrician']);
   const ASKUE_ELEMENT_EDITOR_ROLES=new Set(ASKUE_DEPARTMENT_ROLES);
   const MANAGEMENT_ROLES=new Set(['regional_director','regional_chief_engineer','regional_energy_flow_deputy','regional_capital_construction_deputy','regional_deputy_chief_engineer','regional_special_department_head','regional_secret_mobilization_engineer','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary']);
-  const SUPPORT_ROLES=new Set(['document_technician','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
-  const MINIMAL_SUPPORT_ROLES=new Set(['execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
-  const PERMIT_EXEMPT_ROLES=new Set(['document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
+  const SUPPORT_ROLES=new Set([...addedStaffRoles,'document_technician','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
+  const MINIMAL_SUPPORT_ROLES=new Set([...addedStaffRoles,'execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
+  const PERMIT_EXEMPT_ROLES=new Set([...addedStaffRoles,'regional_special_department_head','document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
   // Oddiy haydovchi ham traktorchi kabi o‘ziga biriktirilgan RES/U/Jni
   // ko‘radi va izoh qoldiradi, lekin elementlarni o‘zgartirmaydi.
   const READ_ONLY_COMMENT_ROLES=new Set(['tractor_operator','driver']);
   const READ_ONLY_VIEW_ROLES=new Set(['network_maintenance_engineer','accountant']);
   // Navbatchi elektromontyor RES/ShET tarkibida ishlaydi; TP/KTP bilan ishlamaydi.
-  const NO_ELEMENT_ACCESS_ROLES=new Set(['duty_electrician']);
+  const NO_ELEMENT_ACCESS_ROLES=new Set([...addedStaffRoles,'duty_electrician']);
 
   let auth = null;
   let databaseRef = null;
@@ -1492,6 +1725,7 @@
   }
 
   function permitState(account){
+    if(account && PERMIT_EXEMPT_ROLES.has(account.role)) return {kind:'exempt',days:null,text:'Imtihon talab qilinmaydi',expiredExams:[]};
     const rec=safetyRecord(account);
     const exams=[rec.exam1,rec.exam2];
     const failed=exams.map((exam,index)=>isUnsatisfactory(exam)?{exam,index:index+1,until:parseDateEnd(exam.nextExamDate)}:null).filter(Boolean);
@@ -1842,7 +2076,7 @@
     const special={};
     specialWorksList(safety).forEach(item=>{special[item.id]={ruleName:'Maxsus ishlarga',decision:item.decision||'-'};});
     return {
-      active:safety.publicEnabled===true && account.active!==false,
+      active:!PERMIT_EXEMPT_ROLES.has(account.role) && safety.publicEnabled===true && account.active!==false,
       code:safety.publicCode||'',fullName:account.fullName||'Hodim',gender:normalizeGender(account.gender),
       role:getRoleLabel(account),region:account.workZoneName||account.region||'—',territoryName:publicPermitTerritory(account),
       // Profilning joriy surati Telegram xodimlar arxivida saqlanadi.
@@ -2095,7 +2329,7 @@
 
   function openSafetyQr(uid){
     const raw=teamUsersCache[uid] || (currentAccount && currentAccount.uid===uid ? currentAccount : null);
-    if(!raw) return;
+    if(!raw || PERMIT_EXEMPT_ROLES.has(raw.role)) return;
     const rec=safetyRecord(raw);
     if(!rec.publicEnabled || !rec.publicCode) return alert('QR ruxsatnoma TB muhandisi tomonidan hali faollashtirilmagan.');
     closeSafetyQr();
@@ -2147,7 +2381,8 @@
     try{
       const snap=await databaseRef.ref('PublicPermits/'+code).once('value');
       const record=snap.val();
-      if(!record || record.active!==true){publicPermitShell(code,'<div class="hetk-public-invalid"><i class="fas fa-times-circle"></i><h2>Ruxsatnoma faol emas</h2><p>QR kodi topilmadi, hodim bloklangan yoki ruxsatnoma o‘chirilgan.</p></div>');return;}
+      const exemptTitle=record && [...PERMIT_EXEMPT_ROLES].some(key=>record.role===key || currentTitle(record.role)===ROLE_DEFS[key].label);
+      if(!record || exemptTitle || record.active!==true){publicPermitShell(code,'<div class="hetk-public-invalid"><i class="fas fa-times-circle"></i><h2>Ruxsatnoma faol emas</h2><p>QR kodi topilmadi, hodim bloklangan yoki ruxsatnoma o‘chirilgan.</p></div>');return;}
       const state={kind:record.stateKind||'none',text:record.stateText||'—'};
       const rec={specialWorks:record.specialWorks||{}};
       const profilePhoto=record.photoFileId ? telegramProfilePhotoUrl(record.photoFileId) :
@@ -3867,6 +4102,7 @@
               <div class="hetk-user-field"><label>Jinsi *</label><select id="hetk-user-gender"><option value="male">Erkak</option><option value="female">Ayol</option></select></div>
               <div class="hetk-user-field"><label>Login *</label><input id="hetk-user-login" placeholder="Masalan: xatirchi.master"></div>
               <div class="hetk-user-field"><label>Lavozim *</label><select id="hetk-user-role" aria-describedby="hetk-role-full"></select><small id="hetk-role-full" style="display:block;overflow-wrap:anywhere"></small></div>
+              <div id="hetk-service-wrap" class="hetk-user-field" style="grid-column:1/-1;display:none"><label for="hetk-service-select">Filial xizmati yoki bo‘limi</label><select id="hetk-service-select"></select><small id="hetk-service-hint" style="display:block;overflow-wrap:anywhere"></small></div>
               <div class="hetk-user-field hetk-create-password"><label>Vaqtinchalik parol *</label><input id="hetk-user-password" type="password" placeholder="Kamida 6 ta belgi"></div>
               <div class="hetk-user-field hetk-create-password"><label>Parolni takrorlang *</label><input id="hetk-user-password2" type="password" placeholder="Parolni qayta kiriting"></div>
             </div>
@@ -4039,8 +4275,9 @@
       if(q){
         const roots=accountFolderRoots(u);
         const paths=roots.map(id=>folderPath(id)).join(' ');
-        if(![u.fullName,getRoleLabel(u),roleSearchAliases(u),u.region,u.workZoneName,paths].join(' ').toLowerCase().includes(q)) return false;
+        if(![u.fullName,getRoleLabel(u),roleSearchAliases(u),teamDepartments(u,teamUserPlacementFolder(u)).map(pair=>pair[1]).join(" "),u.region,u.workZoneName,paths].join(' ').toLowerCase().includes(q)) return false;
       }
+      if((groupFilter!=='all'||permitFilter!=='all') && PERMIT_EXEMPT_ROLES.has(u.role)) return false;
       if(groupFilter!=='all' && effectiveSafetyGroup(u)!==groupFilter) return false;
       if(permitFilter!=='all'){
         const st=u.__permitState;
@@ -4098,6 +4335,27 @@
     return commonFolderForIds(roots);
   }
 
+  function isBranchFolder(id){
+    return isBranchName(teamFoldersCache[id]?.name);
+  }
+
+  function branchService(user,atBranch){
+    const assigned=serviceByRole[user.role];
+    if(assigned==='district'||user.workZoneId||user.workZoneName) return '';
+    if(atBranch && Object.prototype.hasOwnProperty.call(branchServices,user.branchService)) return user.branchService;
+    if(assigned==='general') return '';
+    return assigned || (atBranch && branchDefaults[user.role]) || '';
+  }
+
+  function teamDepartments(u,placementId){
+    const atBranch=isBranchFolder(placementId);
+    if(!atBranch && districtOrCityFolderId(placementId)) return [];
+    const key=branchService(u,atBranch);
+    if(!key) return u.role==='general_operator' ? [['management',parentTitles.management]] : [];
+    const group=serviceGroup(key);
+    return [[group,parentTitles[group]],[key,branchServices[key]]];
+  }
+
   function employeeOrganizationPath(u){
     if(!u) return 'Hudud biriktirilmagan';
     if(u.rootAccess) return 'Barcha hududlar';
@@ -4105,14 +4363,15 @@
     let text=roots.map(id=>folderPath(id)).filter(Boolean).join(' · ');
     if(!text) text=u.region || 'Hudud biriktirilmagan';
     if(u.role!=='duty_electrician' && u.workZoneName && !text.toLowerCase().includes(String(u.workZoneName).toLowerCase())) text+=' → '+u.workZoneName;
-    if(MANAGEMENT_ROLES.has(u.role)) text+=' → Boshqarma';
+    const path=teamDepartments(u,teamUserPlacementFolder(u));
+    if(path.length) text+=' → '+path.map(pair=>pair[1]).join(' → ');
     else if(DISPATCHER_GROUP_ROLES.has(u.role)) text+=' → Dispetcherlik';
     else if(u.role==='duty_electrician') text+=' → Navbatchi elektromontyorlar';
     else if(ASKUE_DEPARTMENT_ROLES.has(u.role)) text+=' → ASKUE bo‘limi';
     return text;
   }
 
-  function buildTeamTree(users){
+  function buildTeamTree(users,showCatalog=true){
     const nodes={__root__:{id:'__root__',name:'Tashkilot',type:'root',parent:null,children:new Set(),users:[],count:0}};
     function ensureFolder(id){
       if(!id || id==='__root__') return nodes.__root__;
@@ -4130,13 +4389,20 @@
       parent.children.add(id);
       return nodes[id];
     }
+    function section(parent,key,name){
+      const id='__'+key+'__'+parent.id;
+      if(!nodes[id]){
+        nodes[id]={id,name,type:parentTitles[key]?key:'service',parent:parent.id,children:new Set(),users:[],count:0};
+        parent.children.add(id);
+      }
+      return nodes[id];
+    }
     users.forEach(u=>{
       const placementId=teamUserPlacementFolder(u);
       let parent=ensureFolder(placementId);
-      if(MANAGEMENT_ROLES.has(u.role)){
-        const mkey='__management__'+parent.id;
-        if(!nodes[mkey]){nodes[mkey]={id:mkey,name:'Boshqarma',type:'management',parent:parent.id,children:new Set(),users:[],count:0};parent.children.add(mkey);}
-        parent=nodes[mkey];
+      const path=teamDepartments(u,placementId);
+      if(path.length){
+        for(const [key,name] of path) parent=section(parent,key,name);
       }else if(DISPATCHER_GROUP_ROLES.has(u.role)){
         const dkey='__dispatcher__'+parent.id;
         if(!nodes[dkey]){nodes[dkey]={id:dkey,name:'Dispetcherlik',type:'dispatcher',parent:parent.id,children:new Set(),users:[],count:0};parent.children.add(dkey);}
@@ -4171,6 +4437,18 @@
       }
       parent.users.push(u);
     });
+    // Empty departments are local display nodes. Never query Firebase for them.
+    if(showCatalog){
+      for(const folder of Object.values(nodes)){
+        if(folder.type!=='folder'||!isBranchFolder(folder.id)) continue;
+        for(const [key,name] of Object.entries(branchServices)){
+          const group=serviceGroup(key);
+          const top=section(folder,group,parentTitles[group]);
+          top.catalog=true;
+          section(top,key,name).catalog=true;
+        }
+      }
+    }
     function countNode(id){
       const n=nodes[id];
       if(!n) return 0;
@@ -4184,6 +4462,8 @@
   }
 
   function teamTreeIcon(node){
+    if(node.type==='service') return 'fa-sitemap';
+    if(node.type==='production') return 'fa-industry';
     if(node.type==='management') return 'fa-briefcase';
     if(node.type==='dispatcher') return 'fa-headset';
     if(node.type==='duty_electricians') return 'fa-user-clock';
@@ -4211,18 +4491,17 @@
 
   function renderTeamTreeNode(nodes,id,depth,searching){
     const node=nodes[id];
-    if(!node || !node.count) return '';
-    const children=Array.from(node.children).filter(cid=>nodes[cid] && nodes[cid].count).sort((a,b)=>{
-      const ap=nodes[a].type==='res_staff'?0:1;
-      const bp=nodes[b].type==='res_staff'?0:1;
-      return ap-bp || String(nodes[a].name||'').localeCompare(String(nodes[b].name||''));
+    if(!node || (!node.count && !node.catalog)) return '';
+    const order={management:0,production:1,res_staff:0};
+    const children=Array.from(node.children).filter(cid=>nodes[cid]?.count||nodes[cid]?.catalog).sort((a,b)=>{
+      return (order[nodes[a].type]??2)-(order[nodes[b].type]??2) || nodes[a].name.localeCompare(nodes[b].name,'uz');
     });
     const users=node.users.slice().sort((a,b)=>Number(b.level||0)-Number(a.level||0) || String(a.fullName||'').localeCompare(String(b.fullName||'')));
     const expanded=searching || teamTreeExpanded.has(id);
     const hasChildren=children.length || users.length;
     let html='';
     if(id!=='__root__'){
-      html+=`<button type="button" class="hetk-team-tree-node ${node.type}" data-team-tree-toggle="${escapeAttr(id)}" style="--team-depth:${depth}">
+      html+=`<button type="button" class="hetk-team-tree-node ${node.type}" ${hasChildren?'data-team-tree-toggle="'+escapeAttr(id)+'"':'disabled'} style="--team-depth:${depth}">
         <i class="fas ${hasChildren ? (expanded?'fa-chevron-down':'fa-chevron-right') : 'fa-minus'} hetk-team-tree-arrow"></i>
         <i class="fas ${teamTreeIcon(node)} hetk-team-tree-icon"></i>
         <span>${escapeHtml(node.name)}</span><b>${node.count}</b>
@@ -4268,10 +4547,10 @@
       box.innerHTML='<div class="hetk-team-no-users">Hozircha ko‘rinadigan hodimlar yo‘q.</div>';
       return;
     }
-    const nodes=buildTeamTree(users);
+    const nodes=buildTeamTree(users,!filtering);
     if(!teamTreeAutoInitialized && !q){
       teamTreeExpanded.add('__root__');
-      if(users.length<=100){
+      if(users.length<=100 && !Object.values(nodes).some(n=>n.catalog)){
         Object.keys(nodes).forEach(id=>teamTreeExpanded.add(id));
       }else if(currentAccount){
         let id=teamUserPlacementFolder(currentAccount);
@@ -4435,8 +4714,31 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     el.textContent=text || '';
   }
 
+  function canChooseService(role,ids){
+    return currentAccount?.role==='super_admin' && ids.length===1 && isBranchFolder(ids[0])
+      && serviceByRole[role]!=='district' && !['master','electrician','duty_electrician','accountant','document_technician','republic_tb_engineer'].includes(role)
+      && !DISPATCHER_GROUP_ROLES.has(role) && !ASKUE_DEPARTMENT_ROLES.has(role);
+  }
+  function refreshServiceSelect(reset=false){
+    const box=byId('hetk-service-wrap'), select=byId('hetk-service-select'), role=byId('hetk-user-role')?.value;
+    if(!box || !select) return;
+    if(reset || !select.options.length){
+      select.innerHTML='<option value="">Lavozim bo‘yicha avtomatik</option>'+Object.entries(parentTitles).map(([group,title])=>
+        '<optgroup label="'+escapeAttr(title)+'">'+Object.entries(branchServices).filter(([key])=>serviceGroup(key)===group)
+          .map(([key,name])=>'<option value="'+key+'">'+escapeHtml(name)+'</option>').join('')+'</optgroup>').join('');
+      const previous=editingTeamUid && teamUsersCache[editingTeamUid];
+      select.value=previous?.role===role ? previous.branchService||'' : '';
+      select.onchange=()=>refreshServiceSelect();
+    }
+    select.disabled=!canChooseService(role,getEditorSelectedFolders());
+    box.style.display=select.disabled?'none':'';
+    const key=branchService({role,branchService:select.value},true);
+    byId('hetk-service-hint').textContent=key ? parentTitles[serviceGroup(key)]+' → '+branchServices[key] : 'Xizmatni tanlash xodim vakolatlarini o‘zgartirmaydi.';
+  }
+
   function showFullRole(select){
     const hint=byId('hetk-role-full');
+    refreshServiceSelect(true);
     select.title=select.selectedOptions[0]?.textContent || '';
     if(hint) hint.textContent=select.title.length>30 ? select.title : '';
   }
@@ -4446,7 +4748,14 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     if(!select) return;
     let roles=getCreatableRoles();
     if(selectedRole && !roles.includes(selectedRole)) roles=[selectedRole].concat(roles);
-    select.innerHTML=roles.map(r => `<option value="${escapeAttr(r)}" ${r===selectedRole?'selected':''}>${escapeHtml(roleDef(r).label)}</option>`).join('');
+    const option=r=>`<option value="${escapeAttr(r)}" ${r===selectedRole?'selected':''}>${escapeHtml(roleDef(r).label)}</option>`;
+    const sections=new Map();
+    for(const r of roles){
+      const key=staffTitles[r]?.[0] || '';
+      if(!sections.has(key)) sections.set(key,[]);
+      sections.get(key).push(option(r));
+    }
+    select.innerHTML=Array.from(sections,([key,items])=>key?`<optgroup label="${escapeAttr(serviceNames[key])}">${items.join('')}</optgroup>`:items.join('')).join('');
     select.disabled=!allowRoleEdit;
     showFullRole(select);
   }
@@ -4760,6 +5069,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
   }
 
   function updateSelectedFolderCount(){
+    refreshServiceSelect();
     const el=byId('hetk-selected-folder-count');
     if(!el) return;
     const ids=getEditorSelectedFolders();
@@ -5142,6 +5452,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     let current=folderId,guard=0;
     while(current&&current!=='root'&&teamFoldersCache[current]&&guard<100){
       const name=String(teamFoldersCache[current].name||'').toLocaleLowerCase('uz');
+      if(isBranchName(name)) return '';
       if(/(^|\s)(tet|shet|tuman|shahar)(\s|$)|elektr.*tarmoq/.test(name))return current;
       current=teamFoldersCache[current].parentId;guard++;
     }
@@ -5205,6 +5516,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const myAccessible=new Set(getAccessibleFolderIds(currentAccount,teamFoldersCache));
     if(!selectedRoots.length) return editorMessage('error','Kamida bitta papka / hududni tanlang.');
     if(role==='document_technician'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Hujjatlar bo‘yicha texnik faqat tuman yoki shahar papkasiga biriktiriladi.');
+    if(role==='storekeeper'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Omborchi uchun tuman yoki shahar papkasini tanlang.');
     if(role==='accountant'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Hisobchi faqat tuman/shahar RES papkasiga biriktiriladi.');
     if(role==='duty_electrician'&&(selectedRoots.length!==1 || districtOrCityFolderId(selectedRoots[0])!==selectedRoots[0])) return editorMessage('error','Navbatchi elektromontyor uchun faqat bitta tuman/shahar RES yoki ShET papkasini tanlang. U/J papkasi tanlanmaydi.');
     if(selectedRoots.some(id => !myAccessible.has(id))) return editorMessage('error','Sizga ruxsat berilmagan papkani biriktirib bo‘lmaydi.');
@@ -5216,6 +5528,10 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
       rootAccess:false,folders:foldersObj,
       permissions:defaultPermissionsForRole(role),updatedAt:Date.now(),updatedBy:currentAccount.uid
     };
+    if(currentAccount.role==='super_admin'){
+      const selectedService=byId('hetk-service-select')?.value;
+      patch.branchService=!zoneChoice && canChooseService(role,selectedRoots) && Object.prototype.hasOwnProperty.call(branchServices,selectedService) ? selectedService : null;
+    }
     if(supportsZone && zoneChoice){ patch.workZoneId=zoneChoice==='__new__' ? '' : zoneChoice; patch.workZoneName=zoneName; }
     else { patch.workZoneId=null;patch.workZoneName=null; }
 
@@ -5262,7 +5578,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
           const account=Object.assign({},patch,{
             uid,login,authEmail:internalEmail,active:true,createdAt:now,createdBy:currentAccount.uid,
             createdByName:currentAccount.fullName || currentAccount.login || 'Admin',lastLoginAt:0,photoData:null,
-            safety:role==='accountant'?null:defaultSafetyRecord(),disciplinaryActions:{}
+            safety:PERMIT_EXEMPT_ROLES.has(role)?null:defaultSafetyRecord(),disciplinaryActions:{}
           });
           if(supportsZone && zoneChoice){account.workZoneId=finalZoneId;account.workZoneName=zoneName;account.region=zoneName;}
           updates['users/'+uid]=account;
@@ -5355,6 +5671,8 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
         }
         const updates={};
         let finalZoneId=patch.workZoneId;
+        if(patch.role===target.role && target.permissions) patch.permissions=target.permissions;
+        if(patch.role!==target.role && !('branchService' in patch)) patch.branchService=null;
         const oldZone=target.workZoneId ? getWorkZoneById(target.workZoneId) : null;
         if(canManageTarget(target,'edit') && supportsZone){
           if(role==='master' && zone && !confirmMasterReplacement(zone,target.uid)) throw new Error('Master almashtirish bekor qilindi.');
@@ -5407,6 +5725,13 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
               updates['users/'+childUid+'/updatedBy']=currentAccount.uid;
             }
           });
+        }
+        if(patch.role!==target.role && PERMIT_EXEMPT_ROLES.has(patch.role)){
+          const previous=safetyRecord(target);
+          if(previous.publicEnabled && /^[A-Za-z0-9_-]+$/.test(previous.publicCode) && previous.publicCode){
+            updates['PublicPermits/'+previous.publicCode+'/active']=false;
+            patch.safety={...target.safety,publicEnabled:false};
+          }
         }
         Object.keys(patch).forEach(key => { updates['users/'+editingTeamUid+'/'+key]=patch[key]; });
         await databaseRef.ref().update(updates);
@@ -5847,6 +6172,13 @@ Bu amalni ortga qaytarib bo‘lmaydi. Davom etasizmi?`)) return;
     baseUser:null,
     effectiveDelegation:null,
     roles:ROLE_DEFS,
+    isPermitExempt(role){return PERMIT_EXEMPT_ROLES.has(role);},
+    additionalStaffRoles:addedStaffRoles.slice(),
+    isBranchName,
+    branchGroup(user){
+      const key=branchService(user,true);
+      return key?serviceGroup(key):'';
+    },
     async getIdToken(forceRefresh){
       if(!auth || !auth.currentUser) throw new Error('AUTH_REQUIRED');
       return await auth.currentUser.getIdToken(!!forceRefresh);
