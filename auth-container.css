@@ -615,3 +615,6 @@ body.hetk-minimal-support-role.hetk-profile-open::before{display:none}
   .hetk-public-scene{height:165px;margin:0 -12px}
 }
 @media(max-width:375px){.hetk-public-redesign .hetk-public-person{grid-template-columns:76px minmax(0,1fr) 80px;gap:6px}.hetk-public-redesign .hetk-public-person>.hetk-public-photo{width:76px;height:106px}.hetk-public-redesign .hetk-public-identity h1{font-size:13px}.hetk-public-organization>img{height:46px}.hetk-public-organization>b{font-size:9px}}
+
+.hetk-team-tree-node.service span,.hetk-team-tree-node.production span{white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.35}
+.hetk-team-tree-node.service:disabled{cursor:default;opacity:.78}
