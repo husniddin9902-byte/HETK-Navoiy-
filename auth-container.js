@@ -23,7 +23,7 @@
       canCreateUsers: true, canDeactivateUsers: true, canManagePermissions: true, canManageFolders: true
     },
     republic_tb_engineer: {
-      label: 'MMQXT va E muhandisi (respublika)', level: 88,
+      label: 'Mehnatni muhofaza qilish, xavfsizlik texnikasi va ekspluatatsiya bo‘yicha muhandis (respublika)', level: 88,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     chief_engineer: {
@@ -41,7 +41,7 @@
       createRoles: ['tb_engineer','network_maintenance_engineer','document_technician','askue_chief_engineer','sales_chief','pto_engineer','chief_dispatcher','master','dispatcher','tchb_electrician','driver','tractor_operator','electrician','duty_electrician','accountant','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard'],
       canCreateUsers: true, canDeactivateUsers: true, canManagePermissions: true, canManageFolders: true
     },
-    regional_energy_flow_deputy: {label:'Hududiy filial elektr energiyasi oqimlari hisobi va elektr energiyasi yo‘qotishlari bo‘yicha direktor o‘rinbosari',level:86,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
+    regional_energy_flow_deputy: {label:'Hududiy filial elektr energiyasi oqimlari hisobi va elektr energiyasi yo‘qotishlarini kamaytirish masalalari bo‘yicha direktor o‘rinbosari',level:86,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     regional_capital_construction_deputy: {label:'Hududiy filial kapital qurilish bo‘yicha direktor o‘rinbosari',level:84,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     regional_deputy_chief_engineer: {label:'Hududiy filial bosh muhandisining o‘rinbosari',level:83,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     regional_special_department_head: {label:'Hududiy filial maxsus bo‘lim boshlig‘i',level:79,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
@@ -51,23 +51,23 @@
     regional_hr_engineer: {label:'Hududiy filial xodimlar bilan ishlash bo‘yicha 2-toifali muhandisi',level:51,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     regional_press_secretary: {label:'Hududiy filial matbuot kotibi',level:49,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     regional_tb_chief: {
-      label: 'Hududiy filial MMQ va XTX xizmati boshlig‘i', level: 82,
+      label: 'Hududiy filial mehnatni muhofaza qilish va xavfsizlik texnikasi xizmati boshlig‘i', level: 82,
       createRoles: ['regional_tb_operations_engineer','regional_tb_engineer','regional_fire_safety_engineer','tb_engineer'], canCreateUsers: true, canDeactivateUsers: true, canManagePermissions: true, canManageFolders: false
     },
     regional_tb_operations_engineer: {
-      label: 'MMQ va XTX “Ekspluatatsiya” muhandisi', level: 80,
+      label: 'Mehnatni muhofaza qilish va xavfsizlik texnikasi xizmatining ekspluatatsiya bo‘yicha muhandisi', level: 80,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     regional_tb_engineer: {
-      label: 'MMQ va XT muhandisi', level: 80,
+      label: 'Mehnatni muhofaza qilish va xavfsizlik texnikasi muhandisi', level: 80,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     regional_fire_safety_engineer: {
-      label: 'MMQ va XTX “Yong‘in xavfsizligi” muhandisi', level: 80,
+      label: 'Mehnatni muhofaza qilish va xavfsizlik texnikasi xizmatining yong‘in xavfsizligi bo‘yicha yetakchi muhandisi', level: 80,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     tb_engineer: {
-      label: 'MMQXT va E muhandisi (tuman)', level: 75,
+      label: 'Mehnatni muhofaza qilish, xavfsizlik texnikasi va ekspluatatsiya bo‘yicha muhandis (tuman/shahar)', level: 75,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     askue_chief_engineer: {label:'ASKUE bosh muhandisi',level:70,hidden:true,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
@@ -77,13 +77,13 @@
       createRoles:['energy_flow_control_engineer','askue_group_head','askue_group_engineer','askue_group_operator','askue_group_electrician'],
       canCreateUsers:true,canDeactivateUsers:true,canManagePermissions:true,canManageFolders:false
     },
-    energy_flow_control_engineer: {label:'Elektroenergiya oqimlarini nazorat qilish va hisobga olish bo‘yicha muhandis',level:64,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
+    energy_flow_control_engineer: {label:'Elektr energiyasi oqimlarini nazorat qilish va hisobga olish bo‘yicha muhandis',level:64,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     askue_group_head: {label:'Elektr energiyasini hisobga olish va nazorat qilishning avtomatlashtirilgan tizimi guruhi boshlig‘i',level:63,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     askue_group_engineer: {label:'Elektr energiyasini hisobga olish va nazorat qilishning avtomatlashtirilgan tizimi guruhi muhandisi',level:58,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     askue_group_operator: {label:'Elektr energiyasini hisobga olish va nazorat qilishning avtomatlashtirilgan tizimi guruhi operatori',level:32,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     askue_group_electrician: {label:'Elektr energiyasini hisobga olish va nazorat qilishning avtomatlashtirilgan tizimi guruhi elektromontyori',level:26,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false},
     pto_engineer: {
-      label: 'PTO muhandis', level: 65,
+      label: 'Ishlab chiqarish-texnika bo‘limi muhandisi (PTO)', level: 65,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     network_maintenance_engineer: {
@@ -100,7 +100,7 @@
       canCreateUsers: true, canDeactivateUsers: true, canManagePermissions: true, canManageFolders: false
     },
     master: {
-      label: 'Usta / Master', level: 55,
+      label: 'Ustalik joyi ustasi', level: 55,
       createRoles: ['electrician'],
       canCreateUsers: true, canDeactivateUsers: true, canManagePermissions: true, canManageFolders: false
     },
@@ -113,11 +113,11 @@
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     tchb_electrician: {
-      label: 'TChB elektromontyor', level: 29,
+      label: 'Tezkor chiqish brigadasi elektromontyori', level: 29,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     tchb_driver: {
-      label: 'TChB haydovchisi', level: 28,
+      label: 'Tezkor chiqish brigadasi elektromontyor-haydovchisi', level: 28,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     driver: {
@@ -129,11 +129,11 @@
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     electrician: {
-      label: 'Elektromontyor', level: 25,
+      label: 'Taqsimlash elektr tarmoqlaridan foydalanish va ularga xizmat ko‘rsatish elektromontyori', level: 25,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     duty_electrician: {
-      label: 'Navbatchi elektromontyor', level: 25,
+      label: 'Taqsimlovchi qurilmalarga xizmat ko‘rsatish va ularni ta’mirlash bo‘yicha navbatchi elektromontyor', level: 25,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     accountant: {
@@ -141,11 +141,11 @@
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     contract_service_engineer: {
-      label: 'D va SHXK muhandisi', level: 48,
+      label: 'Davlat va shartnomaviy xizmatlar ko‘rsatish bo‘yicha muhandis', level: 48,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     execution_discipline_inspector: {
-      label: 'Ijro intizomi inspektori', level: 42,
+      label: 'Ijro intizomi va murojaatlarni ko‘rib chiqish bo‘yicha inspektor', level: 42,
       createRoles: [], canCreateUsers: false, canDeactivateUsers: false, canManagePermissions: false, canManageFolders: false
     },
     warehouse_manager: {
@@ -1307,17 +1307,55 @@
     return Object.assign({uid:user.uid}, snap.val() || {});
   }
 
+  // Older public permits and some training records only contain the displayed title.
+  const legacyTitles = new Map(Object.entries({
+    "TChB haydovchisi": "tchb_driver",
+    "TChB elektromontyor": "tchb_electrician",
+    "Hududiy filial elektr energiyasi oqimlari hisobi va elektr energiyasi yo‘qotishlari bo‘yicha direktor o‘rinbosari": "regional_energy_flow_deputy",
+    "Hududiy filial MMQ va XTX xizmati boshlig‘i": "regional_tb_chief",
+    "MMQ va XTX “Ekspluatatsiya” muhandisi": "regional_tb_operations_engineer",
+    "MMQ va XT muhandisi": "regional_tb_engineer",
+    "MMQ va XTX “Yong‘in xavfsizligi” muhandisi": "regional_fire_safety_engineer",
+    "MMQXT va E muhandisi (tuman)": "tb_engineer",
+    "MMQXT va E muhandisi (respublika)": "republic_tb_engineer",
+    "D va SHXK muhandisi": "contract_service_engineer",
+    "Ijro intizomi inspektori": "execution_discipline_inspector",
+    "Elektroenergiya oqimlarini nazorat qilish va hisobga olish bo‘yicha muhandis": "energy_flow_control_engineer",
+    "PTO muhandis": "pto_engineer",
+    "Usta / Master": "master",
+    "Elektromontyor": "electrician",
+    "Navbatchi elektromontyor": "duty_electrician",
+    "TChB haydovchi": "tchb_driver",
+    "TChB elektromontyori": "tchb_electrician",
+    "TChB elektromontyor-haydovchi": "tchb_driver"
+}).map(([label,key])=>[label.toLowerCase(),key]));
+
+  const aliasesByRole=new Map();
+  for(const [title,key] of legacyTitles) aliasesByRole.set(key,(aliasesByRole.get(key)||'')+' '+title);
+  function roleSearchAliases(user){
+    return (user.roleLabel||'')+(aliasesByRole.get(user.role)||'');
+  }
+
+  function currentTitle(text){
+    if(typeof text!=='string') return '';
+    if(Object.prototype.hasOwnProperty.call(ROLE_DEFS,text)) return ROLE_DEFS[text].label;
+    const key=legacyTitles.get(text.trim().toLowerCase());
+    if(key) return ROLE_DEFS[key].label;
+    const zone=text.match(/^(.+) (Masteri|Elektromontyori)$/);
+    if(zone && !Object.values(ROLE_DEFS).some(def=>def.label===text)){
+      return zone[1]+' · '+ROLE_DEFS[zone[2]==='Masteri'?'master':'electrician'].label;
+    }
+    return text;
+  }
+
   function getRoleLabel(account){
     if(!account) return 'Hodim';
-    if(account.role === 'master' && account.workZoneName) return account.workZoneName + ' Masteri';
-    if(account.role === 'electrician' && account.workZoneName) return account.workZoneName + ' Elektromontyori';
-    if(account.role === 'duty_electrician') return 'Navbatchi elektromontyor';
-    if(isSafetyOfficer(account)) return ROLE_DEFS[account.role].label;
-    // Nomlari yangilangan lavozimlarda akkaunt ichidagi eski roleLabel emas,
-    // tizimdagi joriy rasmiy nom ko‘rsatiladi.
-    if(['regional_director','district_director','regional_chief_engineer','chief_dispatcher','tchb_driver'].includes(account.role) && ROLE_DEFS[account.role]) return ROLE_DEFS[account.role].label;
-    if(account.roleLabel) return account.roleLabel;
-    return ROLE_DEFS[account.role] ? ROLE_DEFS[account.role].label : (account.role || 'Hodim');
+    const key=account.role;
+    const def=Object.prototype.hasOwnProperty.call(ROLE_DEFS,key) && ROLE_DEFS[key];
+    if(!def || def.hidden) return currentTitle(account.roleLabel) || (def && def.label) || key || 'Hodim';
+    if((key==='master'||key==='electrician') && account.workZoneName)
+      return account.workZoneName+' · '+def.label;
+    return def.label;
   }
 
   const SAFETY_GROUPS = ['I','II','III','IV','V'];
@@ -2122,7 +2160,7 @@
       publicPermitShell(code,`<main class="hetk-public-permit-content hetk-public-redesign">
         <section class="hetk-public-person">
           <img class="hetk-public-photo" src="${escapeAttr(profilePhoto)}" data-fallback="${escapeAttr(fallbackPhoto)}" alt="${escapeAttr(record.fullName||'Hodim')} profil rasmi">
-          <div class="hetk-public-identity"><small><i class="fas fa-check-circle"></i> Tasdiqlangan hodim</small><h1>${escapeHtml(record.fullName||'Hodim')}</h1><p><i class="fas fa-briefcase"></i> ${escapeHtml(record.role||'—')}</p><span><i class="fas fa-map-marker-alt"></i>${escapeHtml(record.region||'—')}</span></div>
+          <div class="hetk-public-identity"><small><i class="fas fa-check-circle"></i> Tasdiqlangan hodim</small><h1>${escapeHtml(record.fullName||'Hodim')}</h1><p><i class="fas fa-briefcase"></i> ${escapeHtml(currentTitle(record.role)||'—')}</p><span><i class="fas fa-map-marker-alt"></i>${escapeHtml(record.region||'—')}</span></div>
           <div class="hetk-public-organization"><img src="hetk-territorial-logo.png" alt="Hududiy Elektr Tarmoqlari emblemasi"><b>${escapeHtml(territory)}</b></div>
         </section>
         <section class="hetk-public-status ${escapeAttr(state.kind)}"><div><i class="fas ${isValid?'fa-check-circle':'fa-exclamation-triangle'}"></i><b>${verifiedText}</b><span>· ${escapeHtml(state.text)}</span></div><small><i class="far fa-calendar-alt"></i> Tekshirilgan vaqt: ${escapeHtml(formatProfileDate(Date.now()))}</small></section>
@@ -3378,7 +3416,7 @@
             <div class="hetk-account-field"><label>Jinsi</label><select id="hetk-edit-gender"><option value="male" ${normalizeGender(account.gender)==='male'?'selected':''}>Erkak</option><option value="female" ${normalizeGender(account.gender)==='female'?'selected':''}>Ayol</option></select></div>
             <div class="hetk-account-field" id="hetk-login-field"><label>Login</label><input id="hetk-edit-login" value="${escapeAttr(account.login || '')}" autocomplete="username" placeholder="Masalan: tojiev1"><small class="hetk-field-error" id="hetk-login-error"></small></div>
             <div class="hetk-account-field" id="hetk-login-password-field"><label>Loginni o‘zgartirish uchun hozirgi parol</label><input id="hetk-login-current-password" type="password" autocomplete="current-password" placeholder="Login o‘zgarmasa shart emas"><small class="hetk-field-error" id="hetk-login-password-error"></small></div>
-            <div class="hetk-account-field"><label>Lavozim</label><input value="${escapeAttr(roleLabel)}" readonly></div>
+            <div class="hetk-account-field"><label>Lavozim</label><div style="overflow-wrap:anywhere">${escapeHtml(roleLabel)}</div></div>
             ${(account.role==='master'||account.role==='electrician'||(['tractor_operator','driver'].includes(account.role)&&account.workZoneId)) ? `<div class="hetk-account-field"><label>Ustalik joyi</label><input value="${escapeAttr(account.workZoneName || account.region || '')}" readonly></div>` : `<div class="hetk-account-field"><label>Hudud / RES</label><input value="${escapeAttr(account.region || '')}" readonly></div>`}
             <div class="hetk-account-field"><label>Holati</label><input value="${account.active === false ? 'Nofaol' : 'Faol'}" readonly></div>
           </div>
@@ -3828,7 +3866,7 @@
               <div class="hetk-user-field"><label>Telefon *</label><input id="hetk-user-phone" inputmode="tel" autocomplete="tel" placeholder="+998 ..."></div>
               <div class="hetk-user-field"><label>Jinsi *</label><select id="hetk-user-gender"><option value="male">Erkak</option><option value="female">Ayol</option></select></div>
               <div class="hetk-user-field"><label>Login *</label><input id="hetk-user-login" placeholder="Masalan: xatirchi.master"></div>
-              <div class="hetk-user-field"><label>Lavozim *</label><select id="hetk-user-role"></select></div>
+              <div class="hetk-user-field"><label>Lavozim *</label><select id="hetk-user-role" aria-describedby="hetk-role-full"></select><small id="hetk-role-full" style="display:block;overflow-wrap:anywhere"></small></div>
               <div class="hetk-user-field hetk-create-password"><label>Vaqtinchalik parol *</label><input id="hetk-user-password" type="password" placeholder="Kamida 6 ta belgi"></div>
               <div class="hetk-user-field hetk-create-password"><label>Parolni takrorlang *</label><input id="hetk-user-password2" type="password" placeholder="Parolni qayta kiriting"></div>
             </div>
@@ -3959,7 +3997,7 @@
     if(manageZones) manageZones.addEventListener('click',openWorkZoneManager);
     document.querySelectorAll('[data-close-user-editor]').forEach(el => el.addEventListener('click', closeUserEditor));
     const roleSelect=byId('hetk-user-role');
-    if(roleSelect) roleSelect.addEventListener('change', () => refreshWorkZoneEditor());
+    if(roleSelect) roleSelect.addEventListener('change', () => { showFullRole(roleSelect); refreshWorkZoneEditor(); });
     const zoneSelect=byId('hetk-user-workzone-select');
     if(zoneSelect) zoneSelect.addEventListener('change', () => handleWorkZoneSelectionChange());
     const zoneTreeButton=byId('hetk-user-workzone-tree-button');
@@ -4001,7 +4039,7 @@
       if(q){
         const roots=accountFolderRoots(u);
         const paths=roots.map(id=>folderPath(id)).join(' ');
-        if(![u.fullName,getRoleLabel(u),u.region,u.workZoneName,paths].join(' ').toLowerCase().includes(q)) return false;
+        if(![u.fullName,getRoleLabel(u),roleSearchAliases(u),u.region,u.workZoneName,paths].join(' ').toLowerCase().includes(q)) return false;
       }
       if(groupFilter!=='all' && effectiveSafetyGroup(u)!==groupFilter) return false;
       if(permitFilter!=='all'){
@@ -4397,6 +4435,12 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     el.textContent=text || '';
   }
 
+  function showFullRole(select){
+    const hint=byId('hetk-role-full');
+    select.title=select.selectedOptions[0]?.textContent || '';
+    if(hint) hint.textContent=select.title.length>30 ? select.title : '';
+  }
+
   function fillRoleOptions(selectedRole, allowRoleEdit){
     const select=byId('hetk-user-role');
     if(!select) return;
@@ -4404,6 +4448,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     if(selectedRole && !roles.includes(selectedRole)) roles=[selectedRole].concat(roles);
     select.innerHTML=roles.map(r => `<option value="${escapeAttr(r)}" ${r===selectedRole?'selected':''}>${escapeHtml(roleDef(r).label)}</option>`).join('');
     select.disabled=!allowRoleEdit;
+    showFullRole(select);
   }
 
   function getSelectedWorkZoneId(){
@@ -4770,7 +4815,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const zone=editingWorkZoneId&&editingWorkZoneId!=='__new__'?getWorkZoneById(editingWorkZoneId):null;
     const all=workZoneManagerCandidates(zone);
     const query=String((byId('hetk-workzone-master-tree-search')&&byId('hetk-workzone-master-tree-search').value)||'').trim().toLowerCase();
-    const candidates=query?all.filter(user=>[user.fullName,user.login,getRoleLabel(user),employeeOrganizationPath(user),user.workZoneName].join(' ').toLowerCase().includes(query)):all;
+    const candidates=query?all.filter(user=>[user.fullName,user.login,getRoleLabel(user),roleSearchAliases(user),employeeOrganizationPath(user),user.workZoneName].join(' ').toLowerCase().includes(query)):all;
     const nodes=buildTeamTree(candidates);
     function nodeHtml(id,depth){
       const node=nodes[id];if(!node||!node.count)return '';
