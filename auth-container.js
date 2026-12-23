@@ -396,7 +396,123 @@
         "Ish yurituvchi"
     ]
 };
+  // v99 office staff were exempt. Technical jobs use the regular exam flow.
+  const officeExemptRoles=Object.keys(staffTitles);
+  const specialistTitles={
+    regional_hr_first_engineer: ["hr", "Xodimlar bilan ishlash bo‘yicha 1-toifali muhandis"],
+    analysis_head: ["analysis", "Yig‘ma-axborot tahlil bo‘limi boshlig‘i – direktor yordamchisi"],
+    analysis_engineer: ["analysis", "Yig‘ma-axborot tahlil bo‘limi muhandisi"],
+    plumber: ["facilities", "Santexnik"],
+    lead_materials_accountant: ["finance", "Moddiy boyliklar bo‘yicha yetakchi hisobchi"],
+    corporate_procurement_specialist: ["supply", "Korporativ xaridlar bo‘yicha mutaxassis"],
+    loader: ["warehouse", "Yuk tashuvchi"],
+    it_head: ["it", "Axborot texnologiyalari va aloqa vositalariga xizmat ko‘rsatish bo‘limi boshlig‘i"],
+    it_foreman: ["it", "Axborot texnologiyalari va aloqa vositalariga xizmat ko‘rsatish ustasi"],
+    network_programmer: ["it", "Kompyuter aloqalari dasturchisi"],
+    communications_electrician: ["it", "Aloqa elektromontyori"],
+    telephone_operator: ["it", "Telefonist"],
+    technical_head: ["technical", "Ishlab chiqarish-texnika xizmati boshlig‘i"],
+    technical_deputy: ["technical", "Ishlab chiqarish-texnika xizmati boshlig‘i o‘rinbosari"],
+    technical_lead_engineer: ["technical", "Ishlab chiqarish-texnika xizmati yetakchi muhandisi"],
+    standards_specialist: ["technical", "Metodologiya va standartlashtirish bo‘yicha bosh mutaxassis"],
+    equipment_lead_engineer: ["technical", "Elektr uskunalarini ta’mirlash va ulardan foydalanish bo‘yicha yetakchi muhandis"],
+    networks_lead_engineer: ["technical", "Elektr tarmoqlarini ta’mirlash va ekspluatatsiya qilishni tashkil etish bo‘yicha yetakchi muhandis"],
+    networks_operations_engineer: ["technical", "Elektr tarmoqlari va uskunalarini ekspluatatsiya qilish va ta’mirlashni tashkil etish bo‘yicha muhandis"],
+    equipment_operations_engineer: ["technical", "Elektr uskunalarini ta’mirlash va ulardan foydalanish bo‘yicha muhandis"],
+    networks_estimator: ["technical", "Elektr tarmoqlarini ta’mirlash va ekspluatatsiya qilish bo‘yicha muhandis-smetachi"],
+    housing_head: ["housing", "Ko‘p qavatli binolarga xizmat ko‘rsatish bo‘limi boshlig‘i"],
+    housing_lead_engineer: ["housing", "Ko‘p qavatli binolar elektr tarmoqlarini ta’mirlash va ulardan foydalanishni tashkil etish bo‘yicha yetakchi muhandis"],
+    housing_engineer: ["housing", "Ko‘p qavatli binolar elektr tarmoqlarini ta’mirlash va ulardan foydalanishni tashkil etish bo‘yicha muhandis"],
+    flow_analysis_head: ["flows", "Elektr energiyasi oqimlari va yo‘qotishlarini hisobga olish va tahlil qilish bo‘limi boshlig‘i"],
+    flow_analysis_engineer: ["flows", "Elektr energiyasi oqimlari va yo‘qotishlarini hisobga olish va tahlil qilish bo‘limi muhandisi"],
+    metering_head: ["metering", "ASKUE tizimini joriy etish va hisoblagichlar ekspluatatsiyasi bo‘limi boshlig‘i"],
+    metering_engineer: ["metering", "ASKUE tizimini joriy etish va hisoblagichlar ekspluatatsiyasi bo‘limi muhandisi"],
+    connections_head: ["monitoring", "Elektr energiyasidan foydalanish qoidalari va noqonuniy ulanishlarni monitoring qilish sektori boshlig‘i"],
+    connections_engineer: ["monitoring", "Elektr energiyasidan foydalanish qoidalari va noqonuniy ulanishlarni monitoring qilish sektori muhandisi"],
+    transformer_head: ["transformer", "Transformatorlarni ta’mirlash sexi boshlig‘i"],
+    transformer_foreman: ["transformer", "Transformatorlarni ta’mirlash ustasi"],
+    branch_document_technician: ["transformer", "Filial xizmatining hujjatlar bo‘yicha texnigi"],
+    transformer_electrician: ["transformer", "Transformator sexi elektromontyori"],
+    electric_welder: ["transformer", "Elektr payvandchi"],
+    equipment_electrician: ["transformer", "Elektr jihozlariga xizmat ko‘rsatish va ta’mirlash elektromontyori"],
+    equipment_fitter: ["transformer", "Elektr uskunalariga xizmat ko‘rsatish va ta’mirlash elektr chilangari"],
+    insulation_head: ["insulation", "O‘ta kuchlanishdan himoya va izolyatsiyani sinash sektori boshlig‘i"],
+    insulation_deputy: ["insulation", "O‘ta kuchlanishdan himoya va izolyatsiyani sinash sektori boshlig‘i o‘rinbosari"],
+    insulation_foreman: ["insulation", "Sinov sektori ustasi"],
+    insulation_engineer: ["insulation", "Sinov sektori muhandisi"],
+    chemistry_technician: ["insulation", "Kimyo laboranti"],
+    insulation_electrician: ["insulation", "Sinov sektori elektromontyori"],
+    cable_installer: ["insulation", "Kabel liniyalarini montaj qilish va ta’mirlash elektromontyori"],
+    testing_electrician: ["insulation", "Sinov va o‘lchovlar elektromontyori"],
+    relay_head: ["relay", "Rele himoyasi, avtomatika va metrologiya sektori boshlig‘i"],
+    relay_lead_engineer: ["relay", "Rele himoyasi, avtomatika va metrologiya bo‘yicha yetakchi muhandis"],
+    relay_foreman: ["relay", "Rele himoyasi, avtomatika va metrologiya ustasi"],
+    relay_electrician: ["relay", "Rele himoyasi va avtomatika apparatlarini ta’mirlash elektromontyori"],
+    critical_head: ["critical", "O‘ta muhim obyektlar bilan ishlash xizmati boshlig‘i"],
+    critical_engineer: ["critical", "O‘ta muhim obyektlarga xizmat ko‘rsatish muhandisi"],
+    critical_foreman: ["critical", "O‘ta muhim obyektlar bo‘yicha usta"],
+    critical_electrician: ["critical", "O‘ta muhim obyektlarga xizmat ko‘rsatish elektromontyori"],
+    operations_head: ["operations", "Vaziyatlarni monitoring qilish bo‘limi boshlig‘i"],
+    monitoring_senior_dispatcher: ["operations", "Monitoring bo‘limi katta dispetcheri"],
+    monitoring_dispatcher: ["operations", "Monitoring bo‘limi dispetcheri"],
+    call_center_operator: ["callcenter", "Qo‘ng‘iroqlar markazi navbatchi operatori"],
+    equipment_head: ["equipment", "Elektr qurilmalariga xizmat ko‘rsatish va ta’mirlash xizmati boshlig‘i"],
+    switchgear_lead_engineer: ["equipment", "Taqsimlovchi qurilmalar uskunalarini ta’mirlash va ulardan foydalanishni tashkil etish bo‘yicha yetakchi muhandis"],
+    equipment_foreman: ["equipment", "Elektr qurilmalariga xizmat ko‘rsatish va ta’mirlash ustasi"],
+    switchgear_fitter: ["equipment", "Taqsimlovchi qurilmalar uskunalarini ta’mirlash elektr chilangari"],
+    transport_head: ["transport", "Avtotransport va mexanizmlar xizmati boshlig‘i"],
+    mechanic: ["transport", "Mexanik"],
+    special_mechanic: ["transport", "Maxsus texnikalar bo‘yicha mexanik"],
+    transport_dispatcher: ["transport", "Avtotransport dispetcheri"],
+    road_safety_lead_engineer: ["transport", "Yo‘l harakati xavfsizligi bo‘yicha yetakchi muhandis"],
+    excavator_driver: ["transport", "Ekskavator-yuklagich haydovchisi"],
+    bus_driver: ["transport", "Avtobus haydovchisi"],
+    vehicle_fitter: ["transport", "Avtomobillarni ta’mirlash chilangari"],
+    crane_driver: ["transport", "Avtokran haydovchisi"],
+    drilling_operator: ["transport", "Burg‘ulovchi mashina mashinisti"],
+    tractor_machinist: ["transport", "Traktorchi-mashinist"],
+    crane_operator: ["transport", "Yuk ko‘tarish krani mashinisti"],
+    rigger: ["transport", "Yukni iluvchi va yechuvchi ishchi"],
+    construction_senior_foreman: ["construction", "Qurilish-ta’mirlash uchastkasi katta ustasi"],
+    bricklayer: ["construction", "Tosh teruvchi"],
+    painter: ["construction", "Bo‘yoqchi"],
+    carpenter: ["construction", "Duradgor"],
+    capital_head: ["capital", "Kapital qurilish bo‘limi boshlig‘i"],
+    capital_deputy: ["capital", "Kapital qurilish bo‘limi boshlig‘i o‘rinbosari"],
+    capital_lead_engineer: ["capital", "Kapital qurilish bo‘limi yetakchi muhandisi"],
+    technical_supervision_engineer: ["capital", "Texnik nazorat bo‘yicha muhandis"],
+    contracts_head: ["contracts", "Davlat va shartnomaviy xizmatlar bo‘limi boshlig‘i"],
+    contracts_lead_engineer: ["contracts", "Davlat va shartnomaviy xizmatlar bo‘yicha yetakchi muhandis"],
+    contracts_estimator: ["contracts", "Davlat va shartnomaviy xizmatlar bo‘yicha muhandis-smetachi"],
+    design_head: ["design", "Loyiha-smeta hujjatlarini ishlab chiqish bo‘limi boshlig‘i"],
+    project_chief_engineer: ["design", "Loyiha bosh muhandisi"],
+    design_lead_engineer: ["design", "Loyiha-smeta bo‘limi yetakchi muhandisi"],
+    estimate_engineer: ["design", "Muhandis-smetachi"],
+    design_engineer: ["design", "Loyihachi muhandis"],
+    concrete_head: ["concrete", "Temir-beton tayanchlar va traverslar ishlab chiqarish sexi boshlig‘i"],
+    workshop_accountant: ["concrete", "Sex hisobchisi"],
+    production_foreman: ["concrete", "Ishlab chiqarish ustasi"],
+    process_engineer: ["concrete", "Muhandis-texnolog"],
+    production_operator: ["concrete", "Ishlab chiqarish sexi operatori"],
+    facility_worker: ["concrete", "Xo‘jalik ishchisi"],
+    consumer_electrician: ["district", "Elektr energiyasi iste’molchilari bilan ishlash elektromontyori"],
+    gas_welder: ["district", "Elektr-gaz payvandchi"],
+    cable_foreman: ["district", "Kabel liniyalarini ta’mirlash va ularga xizmat ko‘rsatish uchastkasi ustasi"],
+    cable_mapping_electrician: ["district", "Kabel tarmoqlarini eskizlash bo‘yicha elektromontyor"],
+    housing_electrician: ["district", "Ko‘p qavatli turar joy binolariga xizmat ko‘rsatish elektromontyori"],
+    construction_electrician: ["district", "Elektr tarmoqlariga xizmat ko‘rsatish va qurish elektromontyori"],
+    cable_maintenance_electrician: ["district", "Kabel tarmoqlariga xizmat ko‘rsatish va ta’mirlash elektromontyori"],
+    union_chair: ["union", "Kasaba uyushmasi qo‘mitasi raisi"],
+    union_accountant: ["union", "Kasaba uyushmasi qo‘mitasi hisobchisi"]
+  };
+  Object.assign(staffTitles,specialistTitles);
   const addedStaffRoles=Object.keys(staffTitles);
+  const optionalZoneRoles=new Set(['driver','tractor_operator','cable_installer','gas_welder','cable_foreman','cable_mapping_electrician','housing_electrician','construction_electrician','cable_maintenance_electrician','crane_driver','tractor_machinist']);
+  const sharedServices={
+    telephone_operator:['it','communications'], loader:['warehouse','transport'],
+    branch_document_technician:['transformer','insulation','transport'], nurse:['medical','transport'],
+    cleaner:['facilities','transformer','concrete'], doorman:['facilities','concrete']
+  };
   for(const [role,[service,label]] of Object.entries(staffTitles)){
     ROLE_DEFS[role]={label,level:20,createRoles:[],canCreateUsers:false,canDeactivateUsers:false,canManagePermissions:false,canManageFolders:false};
     serviceByRole[role]=service;
@@ -412,7 +528,7 @@
   const MANAGEMENT_ROLES=new Set(['regional_director','regional_chief_engineer','regional_energy_flow_deputy','regional_capital_construction_deputy','regional_deputy_chief_engineer','regional_special_department_head','regional_secret_mobilization_engineer','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary']);
   const SUPPORT_ROLES=new Set([...addedStaffRoles,'document_technician','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
   const MINIMAL_SUPPORT_ROLES=new Set([...addedStaffRoles,'execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
-  const PERMIT_EXEMPT_ROLES=new Set([...addedStaffRoles,'regional_special_department_head','document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
+  const PERMIT_EXEMPT_ROLES=new Set([...officeExemptRoles,'regional_special_department_head','document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
   // Oddiy haydovchi ham traktorchi kabi o‘ziga biriktirilgan RES/U/Jni
   // ko‘radi va izoh qoldiradi, lekin elementlarni o‘zgartirmaydi.
   const READ_ONLY_COMMENT_ROLES=new Set(['tractor_operator','driver']);
@@ -1777,6 +1893,7 @@
   function isDistrictPermitCategory(target){
     if(!target) return false;
     if(['electrician','duty_electrician','driver','tchb_driver','tractor_operator','askue_group_electrician'].includes(target.role)) return true;
+    if(specialistTitles[target.role]) return specialistTitles[target.role][0]==='district' || (optionalZoneRoles.has(target.role) && !!districtOrCityFolderId(teamUserPlacementFolder(target)));
     const text=(String(target.roleLabel||'')+' '+String(getRoleLabel(target)||'')).toLowerCase();
     return text.includes('shofyor') || text.includes('shofyor') || text.includes('haydovchi');
   }
@@ -3642,7 +3759,7 @@
             <label class="hetk-account-photo-btn" for="hetk-account-photo-input" title="Rasmni almashtirish"><i class="fas fa-camera"></i></label>
             <input id="hetk-account-photo-input" type="file" accept="image/*" hidden>
           </div>
-          <div><h3>${escapeHtml(account.fullName || 'F.I.Sh')}</h3><p>${escapeHtml(roleLabel)}${(account.role==='master'||account.role==='electrician'||(['tractor_operator','driver'].includes(account.role)&&account.workZoneId)) ? '' : ' · '+escapeHtml(account.region || 'Hudud biriktirilmagan')}</p></div>
+          <div><h3>${escapeHtml(account.fullName || 'F.I.Sh')}</h3><p>${escapeHtml(roleLabel)}${(account.role==='master'||account.role==='electrician'||(optionalZoneRoles.has(account.role)&&account.workZoneId)) ? '' : ' · '+escapeHtml(account.region || 'Hudud biriktirilmagan')}</p></div>
         </div>
         <div class="hetk-account-body">
           <div class="hetk-account-grid">
@@ -3652,7 +3769,7 @@
             <div class="hetk-account-field" id="hetk-login-field"><label>Login</label><input id="hetk-edit-login" value="${escapeAttr(account.login || '')}" autocomplete="username" placeholder="Masalan: tojiev1"><small class="hetk-field-error" id="hetk-login-error"></small></div>
             <div class="hetk-account-field" id="hetk-login-password-field"><label>Loginni o‘zgartirish uchun hozirgi parol</label><input id="hetk-login-current-password" type="password" autocomplete="current-password" placeholder="Login o‘zgarmasa shart emas"><small class="hetk-field-error" id="hetk-login-password-error"></small></div>
             <div class="hetk-account-field"><label>Lavozim</label><div style="overflow-wrap:anywhere">${escapeHtml(roleLabel)}</div></div>
-            ${(account.role==='master'||account.role==='electrician'||(['tractor_operator','driver'].includes(account.role)&&account.workZoneId)) ? `<div class="hetk-account-field"><label>Ustalik joyi</label><input value="${escapeAttr(account.workZoneName || account.region || '')}" readonly></div>` : `<div class="hetk-account-field"><label>Hudud / RES</label><input value="${escapeAttr(account.region || '')}" readonly></div>`}
+            ${(account.role==='master'||account.role==='electrician'||(optionalZoneRoles.has(account.role)&&account.workZoneId)) ? `<div class="hetk-account-field"><label>Ustalik joyi</label><input value="${escapeAttr(account.workZoneName || account.region || '')}" readonly></div>` : `<div class="hetk-account-field"><label>Hudud / RES</label><input value="${escapeAttr(account.region || '')}" readonly></div>`}
             <div class="hetk-account-field"><label>Holati</label><input value="${account.active === false ? 'Nofaol' : 'Faol'}" readonly></div>
           </div>
           <div class="hetk-account-actions"><button id="hetk-save-profile" class="hetk-account-btn primary" type="button"><i class="fas fa-save"></i> Saqlash</button></div>
@@ -4101,7 +4218,10 @@
               <div class="hetk-user-field"><label>Telefon *</label><input id="hetk-user-phone" inputmode="tel" autocomplete="tel" placeholder="+998 ..."></div>
               <div class="hetk-user-field"><label>Jinsi *</label><select id="hetk-user-gender"><option value="male">Erkak</option><option value="female">Ayol</option></select></div>
               <div class="hetk-user-field"><label>Login *</label><input id="hetk-user-login" placeholder="Masalan: xatirchi.master"></div>
-              <div class="hetk-user-field"><label>Lavozim *</label><select id="hetk-user-role" aria-describedby="hetk-role-full"></select><small id="hetk-role-full" style="display:block;overflow-wrap:anywhere"></small></div>
+              <div class="hetk-user-field" style="grid-column:1/-1"><label for="hetk-user-role">Lavozim *</label>
+                <input type="search" id="hetk-role-search" autocomplete="off" aria-label="Lavozim yoki xizmatni qidirish" placeholder="Lavozim yoki xizmatni qidiring">
+                <div id="hetk-role-results" hidden></div>
+                <select id="hetk-user-role" aria-describedby="hetk-role-full"></select><small id="hetk-role-full" style="display:block;overflow-wrap:anywhere"></small></div>
               <div id="hetk-service-wrap" class="hetk-user-field" style="grid-column:1/-1;display:none"><label for="hetk-service-select">Filial xizmati yoki bo‘limi</label><select id="hetk-service-select"></select><small id="hetk-service-hint" style="display:block;overflow-wrap:anywhere"></small></div>
               <div class="hetk-user-field hetk-create-password"><label>Vaqtinchalik parol *</label><input id="hetk-user-password" type="password" placeholder="Kamida 6 ta belgi"></div>
               <div class="hetk-user-field hetk-create-password"><label>Parolni takrorlang *</label><input id="hetk-user-password2" type="password" placeholder="Parolni qayta kiriting"></div>
@@ -4638,7 +4758,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
       <div class="hetk-team-detail-section"><h4>Ruxsat etilgan hududlar</h4><div class="hetk-scope-chips">${chips}</div></div>
       <div class="hetk-team-detail-grid">
         <div><span>Telefon</span><b>${escapeHtml(u.phone || '—')}</b></div>
-        ${(u.role==='master' || u.role==='electrician' || (['tractor_operator','driver'].includes(u.role) && u.workZoneId)) ? `<div><span>Ustalik joyi</span><b>${escapeHtml(u.workZoneName || u.region || 'Biriktirilmagan')}</b></div>` : `<div><span>Hudud / RES</span><b>${escapeHtml(u.region || '—')}</b></div>`}
+        ${(u.role==='master' || u.role==='electrician' || (optionalZoneRoles.has(u.role) && u.workZoneId)) ? `<div><span>Ustalik joyi</span><b>${escapeHtml(u.workZoneName || u.region || 'Biriktirilmagan')}</b></div>` : `<div><span>Hudud / RES</span><b>${escapeHtml(u.region || '—')}</b></div>`}
         <div><span>Yaratgan</span><b>${escapeHtml(u.createdByName || '—')}</b></div>
         <div><span>Oxirgi kirish</span><b>${u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : '—'}</b></div>
       </div>
@@ -4733,14 +4853,54 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     select.disabled=!canChooseService(role,getEditorSelectedFolders());
     box.style.display=select.disabled?'none':'';
     const key=branchService({role,branchService:select.value},true);
-    byId('hetk-service-hint').textContent=key ? parentTitles[serviceGroup(key)]+' → '+branchServices[key] : 'Xizmatni tanlash xodim vakolatlarini o‘zgartirmaydi.';
+    const hint=byId('hetk-service-hint');
+    hint.textContent=key ? parentTitles[serviceGroup(key)]+' → '+branchServices[key] : 'Xizmatni tanlash xodim vakolatlarini o‘zgartirmaydi.';
+    if(!select.value && sharedServices[role]) hint.textContent+=' • Boshqa xizmatda ishlasa, ro‘yxatdan tanlang.';
   }
 
   function showFullRole(select){
     const hint=byId('hetk-role-full');
     refreshServiceSelect(true);
     select.title=select.selectedOptions[0]?.textContent || '';
-    if(hint) hint.textContent=select.title.length>30 ? select.title : '';
+    if(hint) hint.textContent=[select.title.length>30 ? select.title : '', PERMIT_EXEMPT_ROLES.has(select.value)?'Malaka guvohnomasi talab qilinmaydi':'Malaka guvohnomasi talab qilinadi'].filter(Boolean).join(' · ');
+  }
+
+  function roleSearchText(value){
+    return String(value||'').toLowerCase().replace(/[‘’ʻʼ'`]/g,'').replace(/[-/]/g,' ');
+  }
+  function matchingRoles(roles,query){
+    const parts=roleSearchText(query).trim().split(/\s+/);
+    return roles.filter(role=>{
+      const services=sharedServices[role] || [serviceByRole[role] || branchDefaults[role]];
+      const titles=services.map(key=>serviceNames[key]||'').join(' ');
+      const text=roleSearchText([roleDef(role).label,titles,roleSearchAliases({role})].join(' '));
+      return parts.every(word=>text.includes(word));
+    });
+  }
+  function setupRoleSearch(select,roles){
+    const input=byId('hetk-role-search'), list=byId('hetk-role-results');
+    if(!input||!list)return;
+    function clear(){input.value='';list.hidden=true;list.innerHTML='';}
+    clear();
+    input.hidden=select.disabled;
+    select.onchange=clear;
+    input.oninput=()=>{
+      if(!input.value.trim()){clear();return;}
+      const matches=matchingRoles(roles,input.value);
+      list.hidden=false;
+      list.innerHTML=matches.map(role=>`<button type="button" data-job="${escapeAttr(role)}">${escapeHtml(roleDef(role).label)}</button>`).join('')||'<small>Lavozim topilmadi</small>';
+      list.scrollTop=0;
+    };
+    input.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();list.querySelector('button')?.focus();}
+    };
+    list.onclick=e=>{
+      const button=e.target.closest('[data-job]');
+      if(!button||select.disabled||!roles.includes(button.dataset.job))return;
+      select.value=button.dataset.job;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      select.focus();
+    };
   }
 
   function fillRoleOptions(selectedRole, allowRoleEdit){
@@ -4757,6 +4917,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     }
     select.innerHTML=Array.from(sections,([key,items])=>key?`<optgroup label="${escapeAttr(serviceNames[key])}">${items.join('')}</optgroup>`:items.join('')).join('');
     select.disabled=!allowRoleEdit;
+    setupRoleSearch(select,roles);
     showFullRole(select);
   }
 
@@ -4871,7 +5032,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     let html=branches.join('');
     if(unassigned.length)html+=`<div class="hetk-workzone-tree-unassigned"><small>Papkasi belgilanmagan U/J</small>${unassigned.map(zone=>`<button type="button" class="hetk-workzone-tree-zone ${selectedId===zone.id?'selected':''}" data-wz-zone="${escapeAttr(zone.id)}" style="--wz-depth:0"><i class="fas ${selectedId===zone.id?'fa-check-circle':'fa-map-marker-alt'}"></i><span>${escapeHtml(zone.name||'Nomsiz U/J')}</span></button>`).join('')}</div>`;
     const role=byId('hetk-user-role')&&byId('hetk-user-role').value;
-    if(['tractor_operator','driver'].includes(role))html=`<button type="button" class="hetk-workzone-tree-new ${selectedId===''?'selected':''}" data-wz-zone=""><i class="fas fa-building"></i><span>U/J biriktirilmaydi — RES papkasi tanlanadi</span></button>`+html;
+    if(optionalZoneRoles.has(role))html=`<button type="button" class="hetk-workzone-tree-new ${selectedId===''?'selected':''}" data-wz-zone=""><i class="fas fa-building"></i><span>U/J biriktirilmaydi — RES papkasi tanlanadi</span></button>`+html;
     if(canCreateNewWorkZoneForRole(role))html+=`<button type="button" class="hetk-workzone-tree-new ${selectedId==='__new__'?'selected':''}" data-wz-zone="__new__"><i class="fas fa-plus-circle"></i><span>Yangi U/J yaratish</span></button>`;
     treeBox.innerHTML=html||'<div class="hetk-folder-picker-empty">U/J topilmadi.</div>';
     treeBox.querySelectorAll('[data-wz-folder]').forEach(button=>button.addEventListener('click',()=>{
@@ -4891,7 +5052,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const zones=Array.isArray(zonesArg)?zonesArg:getAvailableWorkZones();
     const zone=zones.find(item=>item.id===select.value);
     const role=byId('hetk-user-role')&&byId('hetk-user-role').value;
-    label.textContent=select.value==='__new__'?'Yangi U/J yaratish':(zone?workZoneTreePath(zone):(['tractor_operator','driver'].includes(role)?'U/J yo‘q — RES papkasini tanlang':'U/J ni tanlang'));
+    label.textContent=select.value==='__new__'?'Yangi U/J yaratish':(zone?workZoneTreePath(zone):(optionalZoneRoles.has(role)?'U/J yo‘q — RES papkasini tanlang':'U/J ni tanlang'));
     button.classList.toggle('selected',!!select.value);
   }
 
@@ -4904,7 +5065,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const currentBox=byId('hetk-user-workzone-current');
     if(!section || !roleEl || !select) return;
     const role=roleEl.value;
-    const supportsZone=role==='master' || role==='electrician' || role==='tractor_operator' || role==='driver';
+    const supportsZone=role==='master' || role==='electrician' || optionalZoneRoles.has(role);
     const dutyHint=byId('hetk-duty-folder-hint');
     if(dutyHint)dutyHint.hidden=role!=='duty_electrician';
     section.hidden=!supportsZone;
@@ -4920,7 +5081,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const fixedByMaster=currentAccount && currentAccount.role==='master' && (role==='electrician');
     const available=getAvailableWorkZones();
     const fieldLabel=byId('hetk-user-workzone-field-label');
-    if(fieldLabel)fieldLabel.textContent=['tractor_operator','driver'].includes(role)?'U/J ni tanlang (ixtiyoriy)':'U/J ni tanlang *';
+    if(fieldLabel)fieldLabel.textContent=optionalZoneRoles.has(role)?'U/J ni tanlang (ixtiyoriy)':'U/J ni tanlang *';
     let selected=preferredId || (editing && editing.workZoneId) || (fixedByMaster ? currentAccount.workZoneId : '') || select.value || '';
     const opts=['<option value="">U/J ni tanlang</option>'];
     available.forEach(z => opts.push(`<option value="${escapeAttr(z.id)}">${escapeHtml(z.name || 'Nomsiz U/J')}</option>`));
@@ -4936,7 +5097,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     if(help){
       if(role==='master') help.textContent='U/J doimiy hudud nomi. Master almashsa TP larni emas, faqat shu U/J ning masterini almashtirasiz.';
       else if(role==='electrician') help.textContent='Elektromontyor o‘z U/J siga bog‘lanadi. Element kiritganda U/J ni o‘zgartira olmaydi.';
-      else help.textContent='Traktorchi U/J ga yoki bevosita RES papkasiga biriktiriladi. U lokatsiyalarni ko‘radi, elementlarni o‘zgartirmaydi, izoh yozishi mumkin.';
+      else help.textContent='U/J ixtiyoriy. Biriktirsangiz, xodim shu U/J ichida ko‘rinadi.';
     }
     handleWorkZoneSelectionChange(true);
     if(currentBox && fixedByMaster && !currentAccount.workZoneId) currentBox.innerHTML='<span class="warn">Sizga hali U/J biriktirilmagan. Bosh admin avval Master profilingizga U/J biriktirsin.</span>';
@@ -5484,10 +5645,11 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     if(fullName.length<3) return editorMessage('error','F.I.Sh ni to‘liq kiriting.');
     if(userEditorMode==='create' && !smsPhone) return editorMessage('error','SMS yuborish uchun hodimning telefon raqamini +998 formatida kiriting.');
     if(userEditorMode==='create' && login.length<3) return editorMessage('error','Login kamida 3 ta belgidan iborat bo‘lsin.');
+    if(byId('hetk-role-search')?.value.trim()) return editorMessage('error','Qidiruv natijasidan lavozimni tanlang yoki qidiruvni tozalang.');
     if(!ROLE_DEFS[role]) return editorMessage('error','Lavozimni tanlang.');
     if(userEditorMode==='create' && !getCreatableRoles().includes(role)) return editorMessage('error','Bu lavozimni yaratishga ruxsatingiz yo‘q.');
 
-    const supportsZone=role==='master' || role==='electrician' || role==='tractor_operator' || role==='driver';
+    const supportsZone=role==='master' || role==='electrician' || optionalZoneRoles.has(role);
     const requiresZone=role==='master' || role==='electrician';
     let zoneChoice=supportsZone ? getSelectedWorkZoneId() : '';
     let zone=null, zoneName='', newZoneName='', newZoneType='standard';
@@ -5504,7 +5666,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
         zoneName=zone.name || 'U/J';
         const zoneRoots=workZoneRoots(zone);
         if(role==='master' && zoneRoots.length) selectedRoots=normalizeSelectedFolderRoots(zoneRoots,teamFoldersCache);
-        if(role==='electrician' || role==='tractor_operator' || role==='driver'){
+        if(role==='electrician' || optionalZoneRoles.has(role)){
           const allowed=new Set(workZoneAccessibleIds(zone));
           if(selectedRoots.some(id=>!allowed.has(id))) return editorMessage('error',role==='tractor_operator'?'Traktorchiga faqat tanlangan U/J hududi ichidan papka berish mumkin.':role==='driver'?'Haydovchiga faqat tanlangan U/J hududi ichidan papka berish mumkin.':'Elektromontyorga faqat o‘z U/J hududi ichidan papka berish mumkin.');
           if(!selectedRoots.length && zoneRoots.length) selectedRoots=normalizeSelectedFolderRoots(zoneRoots,teamFoldersCache);
@@ -5516,6 +5678,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const myAccessible=new Set(getAccessibleFolderIds(currentAccount,teamFoldersCache));
     if(!selectedRoots.length) return editorMessage('error','Kamida bitta papka / hududni tanlang.');
     if(role==='document_technician'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Hujjatlar bo‘yicha texnik faqat tuman yoki shahar papkasiga biriktiriladi.');
+    if(specialistTitles[role]?.[0]==='district' && selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Bu lavozim uchun TET yoki ShET hududini tanlang.');
     if(role==='storekeeper'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Omborchi uchun tuman yoki shahar papkasini tanlang.');
     if(role==='accountant'&&selectedRoots.some(id=>!isDistrictOrCityScope(id))) return editorMessage('error','Hisobchi faqat tuman/shahar RES papkasiga biriktiriladi.');
     if(role==='duty_electrician'&&(selectedRoots.length!==1 || districtOrCityFolderId(selectedRoots[0])!==selectedRoots[0])) return editorMessage('error','Navbatchi elektromontyor uchun faqat bitta tuman/shahar RES yoki ShET papkasini tanlang. U/J papkasi tanlanmaydi.');
