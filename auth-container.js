@@ -4491,7 +4491,7 @@
     return text;
   }
 
-  function buildTeamTree(users,showCatalog=true){
+  function buildTeamTree(users){
     const nodes={__root__:{id:'__root__',name:'Tashkilot',type:'root',parent:null,children:new Set(),users:[],count:0}};
     function ensureFolder(id){
       if(!id || id==='__root__') return nodes.__root__;
@@ -4557,18 +4557,6 @@
       }
       parent.users.push(u);
     });
-    // Empty departments are local display nodes. Never query Firebase for them.
-    if(showCatalog){
-      for(const folder of Object.values(nodes)){
-        if(folder.type!=='folder'||!isBranchFolder(folder.id)) continue;
-        for(const [key,name] of Object.entries(branchServices)){
-          const group=serviceGroup(key);
-          const top=section(folder,group,parentTitles[group]);
-          top.catalog=true;
-          section(top,key,name).catalog=true;
-        }
-      }
-    }
     function countNode(id){
       const n=nodes[id];
       if(!n) return 0;
@@ -4611,9 +4599,9 @@
 
   function renderTeamTreeNode(nodes,id,depth,searching){
     const node=nodes[id];
-    if(!node || (!node.count && !node.catalog)) return '';
+    if(!node || !node.count) return '';
     const order={management:0,production:1,res_staff:0};
-    const children=Array.from(node.children).filter(cid=>nodes[cid]?.count||nodes[cid]?.catalog).sort((a,b)=>{
+    const children=Array.from(node.children).filter(cid=>nodes[cid]?.count).sort((a,b)=>{
       return (order[nodes[a].type]??2)-(order[nodes[b].type]??2) || nodes[a].name.localeCompare(nodes[b].name,'uz');
     });
     const users=node.users.slice().sort((a,b)=>Number(b.level||0)-Number(a.level||0) || String(a.fullName||'').localeCompare(String(b.fullName||'')));
@@ -4667,10 +4655,10 @@
       box.innerHTML='<div class="hetk-team-no-users">Hozircha ko‘rinadigan hodimlar yo‘q.</div>';
       return;
     }
-    const nodes=buildTeamTree(users,!filtering);
+    const nodes=buildTeamTree(users);
     if(!teamTreeAutoInitialized && !q){
       teamTreeExpanded.add('__root__');
-      if(users.length<=100 && !Object.values(nodes).some(n=>n.catalog)){
+      if(users.length<=100 && !Object.values(nodes).some(n=>n.type==='folder' && isBranchFolder(n.id))){
         Object.keys(nodes).forEach(id=>teamTreeExpanded.add(id));
       }else if(currentAccount){
         let id=teamUserPlacementFolder(currentAccount);
