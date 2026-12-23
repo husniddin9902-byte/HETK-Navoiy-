@@ -618,3 +618,9 @@ body.hetk-minimal-support-role.hetk-profile-open::before{display:none}
 
 .hetk-team-tree-node.service span,.hetk-team-tree-node.production span{white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.35}
 .hetk-team-tree-node.service:disabled{cursor:default;opacity:.78}
+
+#hetk-role-results:not([hidden]){max-height:190px;overflow:auto;background:white;border:1px solid #b4cddf;border-radius:8px;padding:4px}
+#hetk-role-results button{display:block;background:white;color:#12344c;width:100%;height:auto;white-space:normal;text-align:left;font-size:13px;padding:10px;border:0;border-bottom:1px solid #e1ecf1;cursor:pointer}
+#hetk-role-results button:hover,#hetk-role-results button:focus{background:#e5f4ff}
+#hetk-role-search[hidden],#hetk-role-results[hidden]{display:none}
+#hetk-role-full{color:#355876;line-height:1.5}
