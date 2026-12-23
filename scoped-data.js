@@ -88,7 +88,7 @@
   async function readTPs(force){
     const account=me();if(!account)return snapshot({});
     // Navbatchi elektromontyorga TP/KTP elementlari umuman yuklanmaydi.
-    if(account.role==='duty_electrician')return snapshot({});
+    if(account.role==='duty_electrician'||window.HETKAuth?.additionalStaffRoles?.includes(account.role))return snapshot({});
     if(tpRequest)return tpRequest;
     if(tpCacheReady&&!force&&Date.now()-tpCacheAt<READ_CACHE_MS)return snapshot(tpCache);
     tpRequest=(async function(){
@@ -112,7 +112,7 @@
     return tpRequest;
   }
   async function readTP(id){
-    if(me()&&me().role==='duty_electrician')return snapshot(null);
+    if(me()&&(me().role==='duty_electrician'||window.HETKAuth?.additionalStaffRoles?.includes(me().role)))return snapshot(null);
     if(tpCache[id])return snapshot(tpCache[id]);
     const all=(await readTPs(true)).val();return snapshot(all[id]||null);
   }
@@ -202,7 +202,7 @@
     const newAccess=new Set();newRoots.forEach(function(id){descendants(id,folders).forEach(function(x){newAccess.add(x);});});
     if(oldUser&&(oldUser.rootAccess||GLOBAL_TP_ROLES.has(oldUser.role)))Object.keys(folders).forEach(function(id){oldAccess.add(id);});
     if(user&&(user.rootAccess||GLOBAL_TP_ROLES.has(user.role)))Object.keys(folders).forEach(function(id){newAccess.add(id);});
-    if(user&&NO_FOLDER_ACCESS_ROLES.has(user.role))newAccess.clear();
+    if(user&&(NO_FOLDER_ACCESS_ROLES.has(user.role)||window.HETKAuth?.additionalStaffRoles?.includes(user.role)))newAccess.clear();
     oldAccess.forEach(function(id){if(!newAccess.has(id))updates['FolderAccess/'+uid+'/'+id]=null;});
     newAccess.forEach(function(id){updates['FolderAccess/'+uid+'/'+id]=true;});
     return updates;
