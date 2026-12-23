@@ -67,7 +67,7 @@ KL = kabel liniyasi`;
     }
     return [...new Set(ids)].filter(id=>map[id]).map(id=>({id,name:folderName(id)})).sort((x,y)=>x.name.localeCompare(y.name,'uz'));
   }
-  function audienceRolesHtml(selected){const picked=new Set(selected||[]);return AUDIENCE_ROLE_ORDER.filter(role=>window.HETKAuth&&window.HETKAuth.roles&&window.HETKAuth.roles[role]).map(role=>`<label class="hetk-training-choice"><input type="checkbox" name="audienceRoles" value="${esc(role)}" ${picked.has(role)?'checked':''}><span>${esc(roleLabel(role))}</span></label>`).join('');}
+  function audienceRolesHtml(selected){const picked=new Set(selected||[]);return AUDIENCE_ROLE_ORDER.concat(window.HETKAuth?.additionalStaffRoles||[]).filter(role=>window.HETKAuth&&window.HETKAuth.roles&&window.HETKAuth.roles[role]).map(role=>`<label class="hetk-training-choice"><input type="checkbox" name="audienceRoles" value="${esc(role)}" ${picked.has(role)?'checked':''}><span>${esc(roleLabel(role))}</span></label>`).join('');}
   function audienceFoldersHtml(selected){const picked=new Set(selected||[]);return audienceFolderOptions().map(item=>`<label class="hetk-training-choice"><input type="checkbox" name="audienceFolders" value="${esc(item.id)}" ${picked.has(item.id)?'checked':''}><span>${esc(item.name)}</span></label>`).join('');}
   function audienceText(test){const folders=Object.keys(test.audienceFolders||{}).map(folderName),roles=Object.keys(test.audienceRoles||{}).map(roleLabel);const location=test.scope==='republic'?(state.lang==='ru'?'Вся республика':'Butun respublika'):(folders.length?folders.join(', '):(state.lang==='ru'?'Мой регион':'Mening hududim'));const jobs=roles.length?roles.join(', '):tr('all');return `${location} · ${jobs}`;}
   function now(){return Date.now();}
