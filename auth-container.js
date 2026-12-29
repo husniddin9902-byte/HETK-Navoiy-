@@ -2,6 +2,7 @@
   'use strict';
 
   const ROLE_DEFS = {
+    unassigned:{label:'Lavozimsiz',level:0,hidden:true,createRoles:[]},
     super_admin: {
       label: 'Bosh administrator', level: 100,
       createRoles: ['regional_director','district_director','republic_tb_engineer','regional_chief_engineer','district_chief_engineer','regional_energy_flow_deputy','regional_capital_construction_deputy','regional_deputy_chief_engineer','regional_special_department_head','regional_secret_mobilization_engineer','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','regional_tb_chief','regional_tb_operations_engineer','regional_tb_engineer','regional_fire_safety_engineer','tb_engineer','network_maintenance_engineer','document_technician','askue_sales_deputy','energy_flow_control_engineer','askue_group_head','askue_group_engineer','askue_group_operator','askue_group_electrician','pto_engineer','chief_dispatcher','master','dispatcher','tchb_electrician','tchb_driver','driver','tractor_operator','electrician','duty_electrician','accountant','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard'],
@@ -526,15 +527,15 @@
   const ASKUE_DEPARTMENT_ROLES=new Set(['askue_sales_deputy','energy_flow_control_engineer','askue_group_head','askue_group_engineer','askue_group_operator','askue_group_electrician']);
   const ASKUE_ELEMENT_EDITOR_ROLES=new Set(ASKUE_DEPARTMENT_ROLES);
   const MANAGEMENT_ROLES=new Set(['regional_director','regional_chief_engineer','regional_energy_flow_deputy','regional_capital_construction_deputy','regional_deputy_chief_engineer','regional_special_department_head','regional_secret_mobilization_engineer','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary']);
-  const SUPPORT_ROLES=new Set([...addedStaffRoles,'document_technician','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
-  const MINIMAL_SUPPORT_ROLES=new Set([...addedStaffRoles,'execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
-  const PERMIT_EXEMPT_ROLES=new Set([...officeExemptRoles,'regional_special_department_head','document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
+  const SUPPORT_ROLES=new Set(['unassigned',...addedStaffRoles,'document_technician','contract_service_engineer','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
+  const MINIMAL_SUPPORT_ROLES=new Set(['unassigned',...addedStaffRoles,'execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard']);
+  const PERMIT_EXEMPT_ROLES=new Set(['unassigned',...officeExemptRoles,'regional_special_department_head','document_technician','execution_discipline_inspector','warehouse_manager','gardener','cleaner','guard','regional_hr_head','regional_training_specialist','regional_hr_engineer','regional_press_secretary','askue_group_operator','accountant']);
   // Oddiy haydovchi ham traktorchi kabi o‘ziga biriktirilgan RES/U/Jni
   // ko‘radi va izoh qoldiradi, lekin elementlarni o‘zgartirmaydi.
   const READ_ONLY_COMMENT_ROLES=new Set(['tractor_operator','driver']);
   const READ_ONLY_VIEW_ROLES=new Set(['network_maintenance_engineer','accountant']);
   // Navbatchi elektromontyor RES/ShET tarkibida ishlaydi; TP/KTP bilan ishlamaydi.
-  const NO_ELEMENT_ACCESS_ROLES=new Set([...addedStaffRoles,'duty_electrician']);
+  const NO_ELEMENT_ACCESS_ROLES=new Set(['unassigned',...addedStaffRoles,'duty_electrician']);
 
   let auth = null;
   let databaseRef = null;
@@ -1745,6 +1746,7 @@
   function normalizeSafetyExam(value, legacyDate, legacyUntil){
     const raw=value && typeof value==='object' ? value : {};
     return {
+      newPosition:raw.newPosition===true,
       examDate:String(raw.examDate || legacyDate || ''),
       grade:String(raw.grade || ''),
       nextExamDate:String(raw.nextExamDate || raw.validUntil || legacyUntil || '')
@@ -1816,7 +1818,17 @@
     return {kind:'warn',text:extra.status==='unsatisfactory'?'Qayta topshirish uchun 1 oy':'1 oy ichida topshirish',until,days};
   }
 
+  function pendingPosition(exam){
+    return exam?.newPosition===true || (!!exam?.nextExamDate && (!exam.examDate || !exam.grade || parseDateStart(exam.examDate)>Date.now()));
+  }
+  function newPositionState(exams){
+    const pending=exams.filter(pendingPosition);
+    const until=Math.min(...pending.map(e=>parseDateEnd(e.nextExamDate)));
+    const late=until<=Date.now();
+    return {kind:late?'expired':'newPosition',text:late?'Yangi lavozim · muddati o‘tgan':'Yangi lavozim',days:Math.max(0,Math.floor((until-Date.now())/ONE_DAY_MS)),until,hours:0,percent:0,expiredExams:late?exams.map((e,i)=>pendingPosition(e)&&parseDateEnd(e.nextExamDate)<=Date.now()?i+1:0).filter(Boolean):[]};
+  }
   function safetyExamState(exam){
+    if(pendingPosition(exam))return newPositionState([exam]);
     const until=parseDateEnd(exam && exam.nextExamDate);
     if(isUnsatisfactory(exam)){
       if(until && until<Date.now()) return {kind:'expired',text:'Qayta topshirish muddati tugagan',until,days:0};
@@ -1833,6 +1845,7 @@
 
   function effectiveSafetyGroup(account){
     const rec=safetyRecord(account);
+    if([rec.exam1,rec.exam2].some(pendingPosition))return 'I';
     if(isUnsatisfactory(rec.exam1) || isUnsatisfactory(rec.exam2)) return 'I';
     const extra=extraordinaryState(rec.extraordinaryExam);
     if(rec.extraordinaryExam.status==='unsatisfactory' || extra.kind==='expired') return 'I';
@@ -1859,6 +1872,7 @@
       const text=expired.length===2 ? 'Ikkala imtihon muddati tugagan' : expired[0]+'-imtihon muddati tugagan';
       return {kind:'expired',days:0,hours:0,text,percent:0,until:0,expiredExams:expired};
     }
+    if(exams.some(pendingPosition))return newPositionState(exams);
     const dated=exams.map(exam=>({exam,until:parseDateEnd(exam.nextExamDate)})).filter(item=>item.until).sort((a,b)=>a.until-b.until);
     if(!dated.length) return {kind:'none',days:null,hours:null,text:'Imtihon muddatlari kiritilmagan',percent:0,until:0,expiredExams:[]};
     const nearest=dated[0];
@@ -1882,7 +1896,7 @@
 
   function isSafetyOfficer(account){
     const role=(account||currentAccount||{}).role;
-    return ['tb_engineer','regional_tb_chief','regional_tb_operations_engineer','regional_tb_engineer','regional_fire_safety_engineer','republic_tb_engineer'].includes(role);
+    return ['super_admin','tb_engineer','regional_tb_chief','regional_tb_operations_engineer','regional_tb_engineer','regional_fire_safety_engineer','republic_tb_engineer'].includes(role);
   }
 
   function isDistrictSafetyOfficer(account){return !!account && account.role==='tb_engineer';}
@@ -1978,8 +1992,8 @@
     const state=permitState(account);
     const group=effectiveSafetyGroup(account);
     const canEdit=!!opts.canEdit;
-    const qrReady=rec.publicEnabled && rec.publicCode;
-    const qrAction=qrReady
+    const qrReady=![rec.exam1,rec.exam2].some(pendingPosition) && rec.publicEnabled && rec.publicCode;
+    const qrAction=[rec.exam1,rec.exam2].some(pendingPosition)?'<span class="hetk-safety-qr-state">QR faol emas</span>':qrReady
       ? `<button type="button" class="hetk-safety-qr-btn" data-safety-qr="${escapeAttr(account.uid||'')}"><i class="fas fa-qrcode"></i> QR kod</button>`
       : canEdit
         ? `<button type="button" class="hetk-safety-qr-btn pending" data-safety-edit="${escapeAttr(account.uid||'')}"><i class="fas fa-qrcode"></i> QR yaratish</button>`
@@ -2078,7 +2092,7 @@
     closeSafetyOverlay();
     const rec=safetyRecord(target);
     const specialRows=specialWorksList(rec);
-    const overlay=document.createElement('div'); overlay.id='hetk-safety-overlay'; overlay.className='hetk-safety-overlay';
+    const overlay=document.createElement('div'); overlay.dataset.transfer=target.transferId||'';overlay.id='hetk-safety-overlay'; overlay.className='hetk-safety-overlay';
     overlay.innerHTML=`<div class="hetk-safety-overlay-backdrop" data-close-safety></div><div class="hetk-safety-editor wide"><header><div><small>${escapeHtml(target.fullName||'Hodim')}</small><h3>BILIM SINOVI VA RUXSATNOMALAR</h3></div><button type="button" data-close-safety><i class="fas fa-times"></i></button></header><div class="hetk-safety-editor-body"><div id="hetk-safety-editor-msg" class="hetk-user-editor-message"></div><div class="hetk-safety-general"><div class="hetk-safety-form-grid"><label><span>Belgilangan XTB guruhi *</span><select id="hetk-safety-group">${SAFETY_GROUPS.map(g=>`<option value="${g}" ${String(rec.group||'I')===g?'selected':''}>${g} guruh</option>`).join('')}</select></label><label><span>Guvohnoma raqami</span><input id="hetk-safety-cert" value="${escapeAttr(rec.certificateNo||'')}" placeholder="Masalan: 125/26"></label></div></div>${safetyExamEditorHtml(rec.exam1,1)}${safetyExamEditorHtml(rec.exam2,2)}${extraordinaryEditorHtml(rec.extraordinaryExam)}<section class="hetk-special-editor"><div class="hetk-special-editor-head"><div><h4>Maxsus ishlar bo‘yicha bilimlar sinovi</h4><p>Qoida nomi: “Maxsus ishlarga”. Komissiya qarori ro‘yxatdan tanlanadi.</p></div><button type="button" id="hetk-special-add"><i class="fas fa-plus"></i> Yangi sinov</button></div><div id="hetk-special-editor-list">${specialRows.map(specialEditorRowHtml).join('')}</div></section><label class="hetk-safety-qr-toggle"><input id="hetk-safety-public" type="checkbox" ${rec.publicEnabled?'checked':''}><span><i class="fas fa-qrcode"></i><b>QR ruxsatnomani faollashtirish</b><small>QR ichida maxfiy login, telefon va parol bo‘lmaydi. Ma’lumot saytdan doim yangilanadi.</small></span></label><label class="hetk-safety-notes-label"><span>Izoh</span><textarea id="hetk-safety-notes" rows="3" placeholder="Sinov yoki ruxsatnoma bo‘yicha izoh">${escapeHtml(rec.notes||'')}</textarea></label></div><footer><button type="button" data-close-safety>Bekor qilish</button><button type="button" id="hetk-safety-save"><i class="fas fa-save"></i> Saqlash</button></footer></div>`;
     document.body.appendChild(overlay);
     overlay.querySelectorAll('[data-close-safety]').forEach(x=>x.addEventListener('click',closeSafetyOverlay));
@@ -2134,6 +2148,8 @@
   }
 
   function validateSafetyExam(exam,label){
+    if(exam.newPosition)return '';
+    if(parseDateStart(exam.examDate)>Date.now())return label+' sanasi kelajakda bo‘lishi mumkin emas.';
     if(!exam.examDate || !exam.grade || !exam.nextExamDate) return label+' uchun sana, baho va keyingi imtihon vaqtini to‘liq kiriting.';
     if(parseDateEnd(exam.nextExamDate)<parseDateStart(exam.examDate)) return label+'ning keyingi sanasi imtihon sanasidan oldin bo‘lishi mumkin emas.';
     return '';
@@ -2193,7 +2209,7 @@
     const special={};
     specialWorksList(safety).forEach(item=>{special[item.id]={ruleName:'Maxsus ishlarga',decision:item.decision||'-'};});
     return {
-      active:!PERMIT_EXEMPT_ROLES.has(account.role) && safety.publicEnabled===true && account.active!==false,
+      active:![safety.exam1,safety.exam2].some(pendingPosition)&&!PERMIT_EXEMPT_ROLES.has(account.role) && safety.publicEnabled===true && account.active!==false,
       code:safety.publicCode||'',fullName:account.fullName||'Hodim',gender:normalizeGender(account.gender),
       role:getRoleLabel(account),region:account.workZoneName||account.region||'—',territoryName:publicPermitTerritory(account),
       // Profilning joriy surati Telegram xodimlar arxivida saqlanadi.
@@ -2305,27 +2321,35 @@
     const raw=teamUsersCache[uid]; if(!raw) return;
     const target=Object.assign({uid},raw); if(!canEditSafetyPermit(target)) return;
     const before=safetyRecord(target);
-    const group=String(byId('hetk-safety-group').value||'I');
+    let group=String(byId('hetk-safety-group').value||'I');
     const certificateNo=String(byId('hetk-safety-cert').value||'').trim();
     const exam1=readSafetyExamFromEditor(1);
     const exam2=readSafetyExamFromEditor(2);
     const extraordinaryExam=readExtraordinaryFromEditor();
     const specialWorks=readSpecialWorksFromEditor();
-    const publicEnabled=!!byId('hetk-safety-public').checked;
+    let publicEnabled=!!byId('hetk-safety-public').checked;
     const notes=String(byId('hetk-safety-notes').value||'').trim();
     const msg=byId('hetk-safety-editor-msg'); const btn=byId('hetk-safety-save');
+    for(const [i,e] of [exam1,exam2].entries()){
+      const prior=before['exam'+(i+1)];
+      if(prior.newPosition&&!e.examDate&&!e.grade)Object.assign(e,prior);
+      if(before.transferDate&&e.examDate&&e.examDate<before.transferDate){msg.className='hetk-user-editor-message show error';msg.textContent='Imtihon sanasi o‘tkazish sanasidan oldin bo‘lishi mumkin emas.';return;}
+    }
+    if(exam1.newPosition||exam2.newPosition){group='I';publicEnabled=false;}
     const examError=validateSafetyExam(exam1,'1-imtihon') || validateSafetyExam(exam2,'2-imtihon') || validateExtraordinary(extraordinaryExam);
     if(examError){msg.className='hetk-user-editor-message show error';msg.textContent=examError;return;}
     const incompleteSpecial=Object.values(specialWorks).some(item=>!SPECIAL_WORK_DECISIONS.includes(item.decision));
     if(incompleteSpecial){msg.className='hetk-user-editor-message show error';msg.textContent='Maxsus ishlar qatorida komissiya qarorini ro‘yxatdan tanlang.';return;}
     setBusy(btn,true,'Saqlanmoqda...');
     try{
+      const fresh=window.HETKData?(await window.HETKData.readUsers(true)).val()[uid]:(await databaseRef.ref('users/'+uid).once('value')).val();
+      if(!fresh||(fresh.transferId||'')!==(byId('hetk-safety-overlay')?.dataset.transfer||''))throw new Error('Xodim lavozimi o‘zgardi. Sahifani yangilang.');
       const now=Date.now(); const roleLabel=getRoleLabel(currentAccount);const editorName=currentAccount.fullName||currentAccount.login||'';
       const publicCode=publicEnabled ? await uniquePermitCode(before.publicCode) : (before.publicCode||'');
       let history=Object.assign({},before.history||{});
       if(safetyExamChanged(before.exam1,exam1) || safetyExamChanged(before.exam2,exam2) || JSON.stringify(before.extraordinaryExam)!==JSON.stringify(extraordinaryExam)) history=addSafetyHistory(history,before,editorName,roleLabel,now);
       Object.keys(specialWorks).forEach(id=>{specialWorks[id]=Object.assign({},specialWorks[id],{updatedAt:now,updatedBy:currentAccount.uid,updatedByName:editorName});});
-      const safety={group,certificateNo,examDate:exam1.examDate,validUntil:exam1.nextExamDate,exam1,exam2,extraordinaryExam,specialWorks,history,publicCode,publicEnabled,publicIssuedAt:before.publicIssuedAt||(publicEnabled?now:0),publicIssuedBy:before.publicIssuedBy||(publicEnabled?currentAccount.uid:''),notes,updatedAt:now,updatedBy:currentAccount.uid,updatedByName:editorName,updatedByRole:roleLabel};
+      const safety={transferDate:before.transferDate||null,group,certificateNo,examDate:exam1.examDate,validUntil:exam1.nextExamDate,exam1,exam2,extraordinaryExam,specialWorks,history,publicCode,publicEnabled,publicIssuedAt:before.publicIssuedAt||(publicEnabled?now:0),publicIssuedBy:before.publicIssuedBy||(publicEnabled?currentAccount.uid:''),notes,updatedAt:now,updatedBy:currentAccount.uid,updatedByName:editorName,updatedByRole:roleLabel};
       // Asosiy yozuvni QR va indekslardan alohida saqlaymiz. Qo‘shimcha
       // nusxalardan bittasida ruxsat muammosi bo‘lsa, guvohnomaning o‘zi
       // bekor bo‘lib ketmasligi kerak.
@@ -2427,7 +2451,7 @@
   function openQrBatch(){
     if(!isSafetyOfficer(currentAccount))return;
     const visible=getVisibleUsers().filter(u=>!PERMIT_EXEMPT_ROLES.has(u.role));
-    const ready=visible.filter(u=>{const rec=safetyRecord(u);return rec.publicEnabled&&rec.publicCode&&u.active!==false;});
+    const ready=visible.filter(u=>{const rec=safetyRecord(u);return ![rec.exam1,rec.exam2].some(pendingPosition)&&rec.publicEnabled&&rec.publicCode&&u.active!==false;});
     const readyById={};ready.forEach(u=>readyById[u.uid]=u);const selected=new Set(),expanded=new Set(['__root__']);
     const overlay=document.createElement('div');overlay.id='hetk-qr-batch-overlay';overlay.className='hetk-safety-overlay';
     overlay.innerHTML=`<div class="hetk-safety-overlay-backdrop" data-close-qr-batch></div><div class="hetk-qr-batch-dialog"><header><div><small>A4 · 35 × 40 mm</small><h3>Hodimlarning QR kodlarini chiqarish</h3><p>Hududlarni + orqali oching. Tanlov boshqa hududga o‘tganda ham saqlanadi.</p></div><button type="button" data-close-qr-batch><i class="fas fa-times"></i></button></header><div class="hetk-qr-batch-search"><i class="fas fa-search"></i><input id="hetk-qr-batch-search" placeholder="Hodim, U/J, tuman yoki viloyatni qidiring..."></div><div class="hetk-qr-batch-tools"><button type="button" id="hetk-qr-batch-all">Ko‘rinayotganlarning hammasini tanlash</button><button type="button" id="hetk-qr-batch-clear"><i class="fas fa-times"></i> Tanlovni tozalash</button><span id="hetk-qr-batch-count">0 ta tanlangan</span></div><div class="hetk-qr-batch-list" id="hetk-qr-batch-list"></div><footer><button type="button" data-close-qr-batch>Bekor qilish</button><button type="button" id="hetk-qr-batch-pdf" class="pdf" ${ready.length?'':'disabled'}><i class="fas fa-file-pdf"></i> PDF yuklab olish</button><button type="button" id="hetk-qr-batch-print" ${ready.length?'':'disabled'}><i class="fas fa-print"></i> Chop etish</button></footer></div>`;
@@ -2448,7 +2472,7 @@
     const raw=teamUsersCache[uid] || (currentAccount && currentAccount.uid===uid ? currentAccount : null);
     if(!raw || PERMIT_EXEMPT_ROLES.has(raw.role)) return;
     const rec=safetyRecord(raw);
-    if(!rec.publicEnabled || !rec.publicCode) return alert('QR ruxsatnoma TB muhandisi tomonidan hali faollashtirilmagan.');
+    if([rec.exam1,rec.exam2].some(pendingPosition)||!rec.publicEnabled || !rec.publicCode) return alert('QR ruxsatnoma TB muhandisi tomonidan hali faollashtirilmagan.');
     closeSafetyQr();
     const link=permitPublicUrl(rec.publicCode);
     const overlay=document.createElement('div');overlay.id='hetk-safety-qr-overlay';overlay.className='hetk-safety-overlay hetk-safety-qr-overlay';
@@ -2507,7 +2531,7 @@
         (/^data:image\/(?:png|jpeg|webp);base64,/i.test(String(record.photoData||'')) ? record.photoData : defaultAvatarUrl(record.gender)));
       const fallbackPhoto=defaultAvatarUrl(record.gender);
       const territory=record.territoryName||'TET / ShET ko‘rsatilmagan';
-      const isValid=state.kind!=='expired' && state.kind!=='danger' && state.kind!=='none';
+      const isValid=![record.exam1,record.exam2].some(pendingPosition)&&state.kind!=='newPosition'&&state.kind!=='expired' && state.kind!=='danger' && state.kind!=='none';
       const verifiedText=isValid?'Guvohnoma haqiqiy':'Guvohnoma holatini tekshiring';
       publicPermitShell(code,`<main class="hetk-public-permit-content hetk-public-redesign">
         <section class="hetk-public-person">
@@ -3693,6 +3717,7 @@
     applyAvatar(avatar, accountAvatarUrl(account));
     renderProfileSafetySummary(account);
     configureProfileRoleAccess(account);
+    window.HETKTransfers?.bind(account);
     configureLoginAudit(account);
     const activeTab=document.querySelector('.hetk-profile-tab.active[data-profile-tab]');
     if(activeTab) loadProfilePane(activeTab.dataset.profileTab);
@@ -3700,6 +3725,7 @@
   }
 
   function configureProfileRoleAccess(account){
+    document.body.classList.toggle('hetk-unassigned',account?.role==='unassigned');
     const minimal=!!(account && SUPPORT_ROLES.has(account.role) && account.role!=='document_technician');
     ['employees','files','personal','security'].forEach(name=>{
       const tab=document.querySelector(`.hetk-profile-tab[data-profile-tab="${name}"]`);
@@ -4195,7 +4221,7 @@
         <div class="hetk-team-layout">
           <section class="hetk-team-list-card">
             <div class="hetk-team-search"><i class="fas fa-search"></i><input id="hetk-team-search" placeholder="Hodimni qidirish..."></div>
-            ${isSafetyOfficer(account) ? `<div class="hetk-safety-filters"><select id="hetk-safety-filter"><option value="all">Barcha ruxsatnomalar</option><option value="expired">Muddati o‘tgan</option><option value="10">10 kun ichida</option><option value="30">30 kun ichida</option><option value="90">90 kun ichida</option><option value="valid">Amaldagi</option><option value="none">Muddat kiritilmagan</option></select><select id="hetk-safety-group-filter"><option value="all">Barcha XTB guruhlar</option>${SAFETY_GROUPS.map(g=>`<option value="${g}">${g} guruh</option>`).join('')}</select></div>` : ''}
+            ${isSafetyOfficer(account) ? `<div class="hetk-safety-filters"><select id="hetk-safety-filter"><option value="all">Barcha ruxsatnomalar</option><option value="newPosition">Yangi lavozim</option><option value="expired">Muddati o‘tgan</option><option value="10">10 kun ichida</option><option value="30">30 kun ichida</option><option value="90">90 kun ichida</option><option value="valid">Amaldagi</option><option value="none">Muddat kiritilmagan</option></select><select id="hetk-safety-group-filter"><option value="all">Barcha XTB guruhlar</option>${SAFETY_GROUPS.map(g=>`<option value="${g}">${g} guruh</option>`).join('')}</select></div>` : ''}
             <div class="hetk-team-count" id="hetk-team-count">Yuklanmoqda...</div>
             <div class="hetk-team-list" id="hetk-team-list"></div>
           </section>
@@ -4281,7 +4307,7 @@
               <div class="hetk-user-field"><label>U/J ni tanlang *</label><select id="hetk-workzone-manage-select" hidden aria-hidden="true"></select><button type="button" id="hetk-workzone-manage-tree-button" class="hetk-workzone-tree-button"><span><i class="fas fa-sitemap"></i><b id="hetk-workzone-manage-tree-label">U/J ni tanlang</b></span><i class="fas fa-chevron-down"></i></button><div id="hetk-workzone-manage-tree-panel" class="hetk-workzone-tree-panel" hidden><div class="hetk-workzone-tree-search"><i class="fas fa-search"></i><input id="hetk-workzone-manage-tree-search" placeholder="Viloyat, tuman yoki U/J ni qidiring..."></div><div id="hetk-workzone-manage-tree" class="hetk-workzone-tree"></div></div></div>
               <div class="hetk-user-field"><label>U/J nomi *</label><input id="hetk-workzone-manage-name" placeholder="Masalan: Zarafshon U/J"></div>
               <div class="hetk-user-field"><label>U/J turi *</label><select id="hetk-workzone-manage-type"><option value="standard">Oddiy U/J</option><option value="construction">Qurilish U/J</option></select></div>
-              <div class="hetk-user-field"><label>Mas’ul Master *</label><select id="hetk-workzone-manage-master" hidden aria-hidden="true"></select><button type="button" id="hetk-workzone-master-tree-button" class="hetk-workzone-tree-button"><span><i class="fas fa-user-hard-hat"></i><b id="hetk-workzone-master-tree-label">Hodimni tanlang</b></span><i class="fas fa-chevron-down"></i></button><div id="hetk-workzone-master-tree-panel" class="hetk-workzone-tree-panel" hidden><div class="hetk-workzone-tree-search"><i class="fas fa-search"></i><input id="hetk-workzone-master-tree-search" placeholder="Hodim, lavozim yoki hududni qidiring..."></div><div id="hetk-workzone-master-tree" class="hetk-workzone-master-tree"></div></div></div>
+              <div class="hetk-user-field"><label>Mas’ul usta</label><select id="hetk-workzone-manage-master" hidden aria-hidden="true"></select><button type="button" id="hetk-workzone-master-tree-button" disabled class="hetk-workzone-tree-button"><span><i class="fas fa-user-hard-hat"></i><b id="hetk-workzone-master-tree-label">Hodimni tanlang</b></span><i class="fas fa-chevron-down"></i></button><div id="hetk-workzone-master-tree-panel" class="hetk-workzone-tree-panel" hidden><div class="hetk-workzone-tree-search"><i class="fas fa-search"></i><input id="hetk-workzone-master-tree-search" placeholder="Hodim, lavozim yoki hududni qidiring..."></div><div id="hetk-workzone-master-tree" class="hetk-workzone-master-tree"></div></div></div>
             </div>
             <div class="hetk-user-folder-section">
               <div class="hetk-user-folder-title"><div><h4><i class="fas fa-folder-tree"></i> U/J xizmat ko‘rsatadigan papkalar</h4><p>Bir U/J ga ko‘p papka, bitta papkaga bir nechta U/J biriktirish mumkin.</p></div><span id="hetk-workzone-folder-count">0 ta tanlangan</span></div>
@@ -4391,7 +4417,7 @@
     const q=String((byId('hetk-team-search') && byId('hetk-team-search').value) || '').trim().toLowerCase();
     const permitFilter=String((byId('hetk-safety-filter')&&byId('hetk-safety-filter').value)||'all');
     const groupFilter=String((byId('hetk-safety-group-filter')&&byId('hetk-safety-group-filter').value)||'all');
-    return Object.keys(teamUsersCache).map(uid => Object.assign({uid},teamUsersCache[uid] || {})).filter(u=>u.role!=='super_admin'&&u.rootAccess!==true).filter(canViewTarget).map(u=>{u.__permitState=permitState(u);return u;}).filter(u => {
+    return Object.keys(teamUsersCache).map(uid => Object.assign({uid},teamUsersCache[uid] || {})).filter(u=>u.role!=='unassigned'&&u.role!=='super_admin'&&u.rootAccess!==true).filter(canViewTarget).map(u=>{u.__permitState=permitState(u);return u;}).filter(u => {
       if(q){
         const roots=accountFolderRoots(u);
         const paths=roots.map(id=>folderPath(id)).join(' ');
@@ -4403,7 +4429,8 @@
         const st=u.__permitState;
         if(permitFilter==='expired' && st.kind!=='expired') return false;
         if(permitFilter==='none' && st.kind!=='none') return false;
-        if(permitFilter==='valid' && (st.kind==='expired'||st.kind==='none')) return false;
+        if(permitFilter==='newPosition'&&st.kind!=='newPosition')return false;
+        if(permitFilter==='valid' && ([u.safety?.exam1,u.safety?.exam2].some(pendingPosition)||st.kind==='expired'||st.kind==='none'||st.kind==='newPosition')) return false;
         if(['10','30','90'].includes(permitFilter)){
           const limit=Number(permitFilter);
           if(st.days===null || st.kind==='expired' || st.days>limit) return false;
@@ -5290,7 +5317,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     }
     box.innerHTML=nodeHtml('__root__',0)||'<div class="hetk-folder-picker-empty">Mos hodim topilmadi.</div>';
     const selected=teamUsersCache[select.value];
-    if(label)label.textContent=selected?`${selected.fullName||selected.login||'Nomsiz'} — ${getRoleLabel(selected)}`:'Hodimni tanlang';
+    if(label)label.textContent=selected?`${selected.fullName||selected.login||'Nomsiz'} — ${getRoleLabel(selected)}`:'Buyruq orqali tayinlanadi';
     box.querySelectorAll('[data-wzm-master-folder]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.wzmMasterFolder;workZoneMasterTreeExpanded.has(id)?workZoneMasterTreeExpanded.delete(id):workZoneMasterTreeExpanded.add(id);renderWorkZoneMasterTree();}));
     box.querySelectorAll('[data-wzm-master]').forEach(btn=>btn.addEventListener('click',()=>{select.value=btn.dataset.wzmMaster;const panel=byId('hetk-workzone-master-tree-panel');if(panel)panel.hidden=true;const trigger=byId('hetk-workzone-master-tree-button');if(trigger)trigger.classList.remove('open');renderWorkZoneMasterTree();}));
   }
@@ -5457,7 +5484,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     const newMasterUid=String(byId('hetk-workzone-manage-master').value||'');
     const selectedRoots=normalizeSelectedFolderRoots(Array.from(workZoneSelectedFolderIds),teamFoldersCache);
     if(name.length<4) return workZoneManagerMessage('error','U/J nomini kiriting.');
-    if(!newMasterUid || !teamUsersCache[newMasterUid]) return workZoneManagerMessage('error','Mas’ul Master uchun hodimni tanlang.');
+    if(newMasterUid!==(zone.currentMasterUid||''))return workZoneManagerMessage('error','Ustani “Boshqa ishga o‘tkazish” orqali tayinlang. Yangi U/J ni avval ustasiz saqlang.');
     if(!selectedRoots.length) return workZoneManagerMessage('error','Kamida bitta papkani tanlang.');
     const accessible=new Set(getAccessibleFolderIds(currentAccount,teamFoldersCache));
     if(selectedRoots.some(id=>!accessible.has(id))) return workZoneManagerMessage('error','Ruxsat berilmagan papkani biriktirib bo‘lmaydi.');
@@ -5467,7 +5494,10 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     try{
       const now=Date.now();const folders={};selectedRoots.forEach(id=>folders[id]=true);
       const oldMasterUid=zone.currentMasterUid||'';
-      const oldMaster=oldMasterUid&&teamUsersCache[oldMasterUid]?Object.assign({uid:oldMasterUid},teamUsersCache[oldMasterUid]):null;
+      if(!creating){
+        const saved=(await databaseRef.ref('WorkZones/'+zone.id+'/currentMasterUid').once('value')).val();
+        if((saved||'')!==oldMasterUid)throw new Error('Usta o‘zgargan. Ro‘yxatni yangilang.');
+      }
       const newMaster=Object.assign({uid:newMasterUid},teamUsersCache[newMasterUid]);
       const updates={};const affected={};
       updates['WorkZones/'+zone.id+'/name']=name;
@@ -5478,32 +5508,12 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
       updates['WorkZones/'+zone.id+'/updatedBy']=currentAccount.uid;
       if(creating){updates['WorkZones/'+zone.id+'/active']=true;updates['WorkZones/'+zone.id+'/createdAt']=now;updates['WorkZones/'+zone.id+'/createdBy']=currentAccount.uid;}
 
-      if(oldMasterUid!==newMasterUid){
-        const historyKey=databaseRef.ref('WorkZones/'+zone.id+'/masterHistory').push().key;
-        updates['WorkZones/'+zone.id+'/masterHistory/'+historyKey]={fromUid:oldMasterUid||null,toUid:newMasterUid,fromName:oldMaster?(oldMaster.fullName||oldMaster.login||''):'',toName:newMaster.fullName||newMaster.login||'',changedAt:now,changedBy:currentAccount.uid,changedByName:currentAccount.fullName||currentAccount.login||''};
-        if(oldMaster){
-          const restore=restoredMasterPatch(oldMaster);
-          Object.keys(restore).forEach(key=>updates['users/'+oldMasterUid+'/'+key]=restore[key]);
-          const history=databaseRef.ref('users/'+oldMasterUid+'/roleHistory').push().key;
-          updates['users/'+oldMasterUid+'/roleHistory/'+history]=roleHistoryEntry('master',restore.role,zone,'Masterlik yakunlandi');
-          affected[oldMasterUid]=Object.assign({},oldMaster,restore,{uid:oldMasterUid});
-        }
-        if(newMaster.role==='master' && newMaster.workZoneId && newMaster.workZoneId!==zone.id){
-          const previousZone=getWorkZoneById(newMaster.workZoneId);
-          if(previousZone&&previousZone.currentMasterUid===newMasterUid){
-            updates['WorkZones/'+previousZone.id+'/currentMasterUid']=null;updates['WorkZones/'+previousZone.id+'/updatedAt']=now;updates['WorkZones/'+previousZone.id+'/updatedBy']=currentAccount.uid;
-          }
-        }
-        const preState=newMaster.preMasterState || {role:newMaster.role,roleLabel:newMaster.roleLabel||getRoleLabel(newMaster),level:newMaster.level||roleDef(newMaster.role).level,permissions:newMaster.permissions||defaultPermissionsForRole(newMaster.role),rootAccess:!!newMaster.rootAccess,folders:newMaster.folders||{},workZoneId:newMaster.workZoneId||null,workZoneName:newMaster.workZoneName||null,region:newMaster.region||''};
-        updates['users/'+newMasterUid+'/preMasterState']=preState;
-        const history=databaseRef.ref('users/'+newMasterUid+'/roleHistory').push().key;
-        updates['users/'+newMasterUid+'/roleHistory/'+history]=roleHistoryEntry(newMaster.role,'master',zone,'U/J Masteri etib tayinlandi');
+      if(newMasterUid){
+        updates['users/'+newMasterUid+'/folders']=folders;
+        updates['users/'+newMasterUid+'/workZoneName']=name;
+        updates['users/'+newMasterUid+'/region']=name;
+        affected[newMasterUid]={...newMaster,folders,workZoneName:name,region:name};
       }
-      const masterDef=roleDef('master');
-      const masterPatch={role:'master',roleLabel:masterDef.label,level:masterDef.level,permissions:defaultPermissionsForRole('master'),rootAccess:false,folders,workZoneId:zone.id,workZoneName:name,region:name,active:true,updatedAt:now,updatedBy:currentAccount.uid};
-      Object.keys(masterPatch).forEach(key=>updates['users/'+newMasterUid+'/'+key]=masterPatch[key]);
-      affected[newMasterUid]=Object.assign({},newMaster,masterPatch,{uid:newMasterUid});
-
       const zoneAllowed=new Set();selectedRoots.forEach(id=>{zoneAllowed.add(id);getChildrenFolderIds(id,teamFoldersCache).forEach(child=>zoneAllowed.add(child));});
       Object.keys(teamUsersCache).forEach(uid=>{
         const user=teamUsersCache[uid]||{};if(uid===newMasterUid||uid===oldMasterUid||user.workZoneId!==zone.id)return;
@@ -5523,7 +5533,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
         for(const uid of Object.keys(affected))await window.HETKData.syncUserAccess(uid,affected[uid],previousAffected[uid]);
       }
       for(const uid of Object.keys(affected)) await safeSyncEmployeeTelegram(uid,affected[uid],{showError:false});
-      workZoneManagerMessage('success',creating?'Yangi U/J yaratildi va Master biriktirildi.':'U/J ma’lumotlari, papkalari va Masteri saqlandi.');
+      workZoneManagerMessage('success',creating?'U/J yaratildi. Ustani buyruq orqali tayinlang.':'U/J ma’lumotlari, papkalari va Masteri saqlandi.');
       setTimeout(()=>closeWorkZoneManager(),500);
     }catch(e){workZoneManagerMessage('error',friendlyAuthError(e));}
     finally{setBusy(btn,false);}
@@ -5575,7 +5585,7 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
     workZoneTreeInitialized=false;
     const zoneTreeSearch=byId('hetk-user-workzone-tree-search');if(zoneTreeSearch)zoneTreeSearch.value='';
     const folderSearch=byId('hetk-user-folder-search');if(folderSearch) folderSearch.value='';
-    fillRoleOptions(u.role,canManageTarget(u,'role'));
+    fillRoleOptions(u.role,false);
     renderUserFolderPicker(accountFolderRoots(u));
     refreshWorkZoneEditor(u.workZoneId || '');
     editorMessage('','');
@@ -5688,15 +5698,15 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
 
     const confirmMasterReplacement=(z,targetUid) => {
       if(role!=='master' || !z || !z.currentMasterUid || z.currentMasterUid===targetUid) return true;
-      const old=teamUsersCache[z.currentMasterUid];
-      const oldName=old && old.fullName ? old.fullName : 'avvalgi master';
-      return confirm(`${z.name || 'U/J'} da hozir ${oldName} master.\n\nYangi master biriktirilsa avvalgi master profili saqlanadi va oldingi lavozimiga qaytariladi. Davom etasizmi?`);
+      throw new Error('U/J band. Boshqa ishga o‘tkazish orqali ustani almashtiring.');
     };
 
     setBusy(btn,true,userEditorMode==='create'?'Yaratilmoqda...':'Saqlanmoqda...');
     try{
       const replacementAffected={};
       if(userEditorMode==='create'){
+        if(window.HETKTransfers?.single(role)&&role!=='master'&&Object.values(teamUsersCache).some(u=>u.active!==false&&u.role===role&&selectedRoots.some(id=>u.folders?.[id])))
+          throw new Error('Lavozim band. “Boshqa ishga o‘tkazish” orqali almashtiring.');
         const pass1=byId('hetk-user-password').value, pass2=byId('hetk-user-password2').value;
         if(pass1.length<6) throw new Error('Parol kamida 6 ta belgidan iborat bo‘lsin.');
         if(pass1!==pass2) throw new Error('Parollar bir xil emas.');
@@ -5771,9 +5781,16 @@ Agar bu so‘rovni siz bermagan bo‘lsangiz, Bosh administratorga murojaat qili
         }
       }else{
         const raw=teamUsersCache[editingTeamUid];
+        if(window.HETKData){
+          const fresh=(await window.HETKData.readUsers(true)).val()[editingTeamUid];
+          if(!fresh||fresh.role!==raw?.role||fresh.transferId!==raw?.transferId)throw new Error('Xodim ma’lumoti o‘zgargan. Ro‘yxatni yangilang.');
+        }
         if(!raw) throw new Error('Hodim topilmadi.');
         const target=Object.assign({uid:editingTeamUid},raw);
         if(!(canManageTarget(target,'permissions') || canManageTarget(target,'edit'))) throw new Error('Bu hodimni tahrirlashga ruxsat yo‘q.');
+        if(role!==target.role||((zoneChoice||'')!==(target.workZoneId||'')&&supportsZone)||
+          (canManageTarget(target,'edit')&&currentAccount.role!=='document_technician'&&JSON.stringify(Object.keys(target.folders||{}).filter(k=>target.folders[k]).sort())!==JSON.stringify([...selectedRoots].sort())))
+          throw new Error('Lavozim, hudud yoki U/J ni “Boshqa ishga o‘tkazish” orqali o‘zgartiring.');
         if(role!==target.role && !canManageTarget(target,'role')) throw new Error('Lavozimni o‘zgartirishga ruxsat yo‘q.');
         if(role!==target.role && !getCreatableRoles().includes(role)) throw new Error('Bu lavozimni bera olmaysiz.');
         const dataOnly=currentAccount.role==='document_technician';
